@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty Pilot</title>
+    <style>
+      body {
+        background-color: #eef2ff;
+        padding: 16px;
+        font-family: "Helvetica Neue";
+        min-width: 480px;   /* adopted as window.contentMinSize */
+        min-height: 400px;
+      }
+      .card {
+        background-color: #ffffff;
+        border: 1px solid #d0d0d0;
+        padding: 14px;
+      }
+      .title {
+        font-size: 20px;
+        font-weight: bold;
+        color: #222222;
+        margin-bottom: 6px;
+        background-color: #fde68a;
+      }
+      .subtitle {
+        color: #666666;
+        margin-bottom: 12px;
+        background-color: #bbf7d0;
+      }
+      .row {
+        padding: 6px 0px;
+        background-color: #dbeafe;
+        margin: 8px 0px;
+      }
+      .status {
+        color: #1a7f37;
+        margin-top: 10px;
+        background-color: #fecaca;
+      }
+      .field {
+        background-color: #cffafe;
+      }
+      .btn {
+        background-color: #e9d5ff;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <label class="title">AppKitty Pilot</label>
+      <label class="subtitle">HTML + CSS instead of XIB &amp; Interface Builder.</label>
+
+      <div class="row">
+        <label>Name:</label>
+        <input type="text" id="nameField" data-outlet="nameField" class="field" placeholder="Ada" style="width: 180px;" />
+        <button type="button" data-outlet="startButton" class="btn" data-action="onStart:">Start!</button>
+        <button type="button" class="btn" data-action="closeWindow:">Close</button>
+      </div>
+
+      <div class="row">
+        <input type="checkbox" data-outlet="agreeCheck" value="true" />
+        <label>I agree to be delighted by NSViews.</label>
+      </div>
+
+      <div class="row">
+        <img src="icon.png" width="48" height="48" />
+        <label>Images load from disk relative to the HTML file.</label>
+      </div>
+
+      <label class="status" id="statusLabel" data-outlet="statusLabel">Ready.</label>
+    </div>
+  </body>
+</html>

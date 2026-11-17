@@ -1,0 +1,280 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B00000000000000000000 /* AKParser.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000001 /* AKParser.m */; };
+		B00000000000000000001 /* AKStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000003 /* AKStyle.m */; };
+		B00000000000000000002 /* NSViewController+AppKitty.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000005 /* NSViewController+AppKitty.m */; };
+		B00000000000000000003 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000006 /* main.m */; };
+		B00000000000000000004 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000008 /* AppDelegate.m */; };
+		B00000000000000000005 /* TestViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000A /* TestViewController.m */; };
+		B00000000000000000006 /* pivot.html in Resources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000B /* pivot.html */; };
+		B000000000000000000A /* web.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000010 /* web.html */; };
+		B00000000000000000007 /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000C /* icon.png */; };
+		B00000000000000000008 /* AppKitty.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F0000000000000000000E /* AppKitty.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		F00000000000000000000 /* AKParser.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AKParser.h"; sourceTree = "<group>"; };
+		F00000000000000000001 /* AKParser.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "AKParser.m"; sourceTree = "<group>"; };
+		F00000000000000000002 /* AKStyle.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AKStyle.h"; sourceTree = "<group>"; };
+		F00000000000000000003 /* AKStyle.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "AKStyle.m"; sourceTree = "<group>"; };
+		F00000000000000000004 /* NSViewController+AppKitty.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NSViewController+AppKitty.h"; sourceTree = "<group>"; };
+		F00000000000000000005 /* NSViewController+AppKitty.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "NSViewController+AppKitty.m"; sourceTree = "<group>"; };
+		F00000000000000000006 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "main.m"; sourceTree = "<group>"; };
+		F00000000000000000007 /* AppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AppDelegate.h"; sourceTree = "<group>"; };
+		F00000000000000000008 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "AppDelegate.m"; sourceTree = "<group>"; };
+		F00000000000000000009 /* TestViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "TestViewController.h"; sourceTree = "<group>"; };
+		F0000000000000000000A /* TestViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "TestViewController.m"; sourceTree = "<group>"; };
+		F0000000000000000000B /* pivot.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "pivot.html"; sourceTree = "<group>"; };
+		F00000000000000000010 /* web.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "web.html"; sourceTree = "<group>"; };
+		F0000000000000000000C /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icon.png"; sourceTree = "<group>"; };
+		F0000000000000000000D /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; path = "System/Library/Frameworks/AppKit.framework"; sourceTree = "SDKROOT"; };
+		F0000000000000000000E /* AppKitty.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; name = AppKitty.framework; path = AppKitty.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0000000000000000000F /* AppKittyTest.app */ = {isa = PBXFileReference; lastKnownFileType = wrapper.application; path = "AppKittyTest.app"; sourceTree = "BUILT_PRODUCTS_DIR"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		H00000000000000000002 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		H00000000000000000004 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		G00000000000000000000 = {isa = PBXGroup; children = (
+				G00000000000000000003 /* AppKitty */,
+				G00000000000000000004 /* TestApp */,
+				G00000000000000000001 /* Frameworks */,
+				G00000000000000000002 /* Products */,
+		); sourceTree = "<group>"; };
+		G00000000000000000001 /* Frameworks */ = {isa = PBXGroup; children = (
+				F0000000000000000000D /* AppKit.framework */,
+		); name = Frameworks; sourceTree = "<group>"; };
+		G00000000000000000002 /* Products */ = {isa = PBXGroup; children = (
+				F0000000000000000000E /* AppKitty.framework */,
+				F0000000000000000000F /* AppKittyTest.app */,
+		); name = Products; sourceTree = "<group>"; };
+		G00000000000000000003 /* AppKitty */ = {isa = PBXGroup; children = (
+				F00000000000000000000 /* AKParser.h */,
+				F00000000000000000001 /* AKParser.m */,
+				F00000000000000000002 /* AKStyle.h */,
+				F00000000000000000003 /* AKStyle.m */,
+				F00000000000000000004 /* NSViewController+AppKitty.h */,
+				F00000000000000000005 /* NSViewController+AppKitty.m */,
+		); path = AppKitty; sourceTree = "<group>"; };
+		G00000000000000000004 /* TestApp */ = {isa = PBXGroup; children = (
+				F00000000000000000006 /* main.m */,
+				F00000000000000000007 /* AppDelegate.h */,
+				F00000000000000000008 /* AppDelegate.m */,
+				F00000000000000000009 /* TestViewController.h */,
+				F0000000000000000000A /* TestViewController.m */,
+				G00000000000000000005 /* Resources */,
+		); path = TestApp; sourceTree = "<group>"; };
+		G00000000000000000005 /* Resources */ = {isa = PBXGroup; children = (
+				F0000000000000000000B /* pivot.html */,
+				F00000000000000000010 /* web.html */,
+				F0000000000000000000C /* icon.png */,
+		); path = Resources; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXHeadersBuildPhase section */
+		H00000000000000000001 /* Headers */ = {isa = PBXHeadersBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXHeadersBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		T00000000000000000000 /* AppKitty */ = {isa = PBXNativeTarget; buildConfigurationList = L00000000000000000000 /* AppKitty */; buildPhases = (
+				H00000000000000000000 /* Sources */,
+				H00000000000000000001 /* Headers */,
+				H00000000000000000002 /* Frameworks */,
+		); buildRules = (); dependencies = (); name = AppKitty; productName = AppKitty; productReference = F0000000000000000000E /* AppKitty.framework */; productType = "com.apple.product-type.framework"; };
+		T00000000000000000001 /* AppKittyTest */ = {isa = PBXNativeTarget; buildConfigurationList = L00000000000000000001 /* AppKittyTest */; buildPhases = (
+				H00000000000000000003 /* Sources */,
+				H00000000000000000004 /* Frameworks */,
+				H00000000000000000005 /* Resources */,
+		); buildRules = (); dependencies = (
+				D000000000000000000001 /* PBXTargetDependency */,
+		); name = AppKittyTest; productName = AppKittyTest; productReference = F0000000000000000000F /* AppKittyTest.app */; productType = "com.apple.product-type.application"; };
+/* End PBXNativeTarget section */
+
+/* Begin PBXTargetDependency section */
+		D000000000000000000001 /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = T00000000000000000000; targetName = AppKitty; };
+/* End PBXTargetDependency section */
+
+/* Begin PBXProject section */
+		O00000000000000000000 /* Project object */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1500; }; buildConfigurationList = L00000000000000000002 /* AppKitty */; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base,); mainGroup = G00000000000000000000 /* Main */; productRefGroup = G00000000000000000002 /* Products */; projectDirPath = ""; projectRoot = ""; targets = (
+				T00000000000000000000 /* AppKitty */,
+				T00000000000000000001 /* AppKittyTest */,
+		); };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		H00000000000000000005 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				B00000000000000000006 /* pivot.html in Resources */,
+				B000000000000000000A /* web.html in Resources */,
+				B00000000000000000007 /* icon.png in Resources */,
+		); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		H00000000000000000000 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				B00000000000000000000 /* AKParser.m in Sources */,
+				B00000000000000000001 /* AKStyle.m in Sources */,
+				B00000000000000000002 /* NSViewController+AppKitty.m in Sources */,
+		); runOnlyForDeploymentPostprocessing = 0; };
+		H00000000000000000003 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				B00000000000000000003 /* main.m in Sources */,
+				B00000000000000000004 /* AppDelegate.m in Sources */,
+				B00000000000000000005 /* TestViewController.m in Sources */,
+		); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		C00000000000000000004 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+			}; name = Debug; };
+		C00000000000000000005 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				COPY_PHASE_STRIP = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+			}; name = Release; };
+		C00000000000000000000 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGNING_ALLOWED = NO;
+				DEFINES_MODULE = YES;
+				MACH_O_TYPE = staticlib;
+				PRODUCT_MODULE_NAME = AppKitty;
+				PRODUCT_NAME = AppKitty;
+				SKIP_INSTALL = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+			}; name = Debug; };
+		C00000000000000000001 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGNING_ALLOWED = NO;
+				DEFINES_MODULE = YES;
+				MACH_O_TYPE = staticlib;
+				PRODUCT_MODULE_NAME = AppKitty;
+				PRODUCT_NAME = AppKitty;
+				SKIP_INSTALL = YES;
+			}; name = Release; };
+		C00000000000000000002 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppKitty,
+					"-ObjC",
+				);
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppKitty,
+					"-ObjC",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/AppKitty",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "AppKitty Pilot";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.appkitty.test;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+			}; name = Debug; };
+		C00000000000000000003 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppKitty,
+					"-ObjC",
+				);
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					AppKitty,
+					"-ObjC",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/AppKitty",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "AppKitty Pilot";
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.appkitty.test;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			}; name = Release; };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		L00000000000000000000 = {isa = XCConfigurationList; buildConfigurations = (
+				C00000000000000000000 /* Debug */,
+				C00000000000000000001 /* Release */,
+		); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		L00000000000000000001 = {isa = XCConfigurationList; buildConfigurations = (
+				C00000000000000000002 /* Debug */,
+				C00000000000000000003 /* Release */,
+		); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		L00000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (
+				C00000000000000000004 /* Debug */,
+				C00000000000000000005 /* Release */,
+		); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = O00000000000000000000 /* Project object */;
+}

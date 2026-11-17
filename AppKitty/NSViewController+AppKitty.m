@@ -1,0 +1,133 @@
+#import "NSViewController+AppKitty.h"
+#import "AKParser.h"
+#import <objc/runtime.h>
+
+static NSString * const kAKRootViewKey = @"ak.rootView";
+static NSString * const kAKViewDidLoadKey = @"ak.viewDidLoadSent";
+static IMP _akOriginalViewIMP = NULL;
+
+// Element-by-id table: stored as an associated object on the view
+// controller itself. AKParser writes it; the category reads it.
+static NSString * const _AKElementByIdKey = @"ak.elementById";
+const void *const AKElementByIdKey = (__bridge const void *)_AKElementByIdKey;
+
+// Minimum content size (NSValue-wrapped NSSize): same ownership pattern.
+static NSString * const _AKMinContentSizeKey = @"ak.minContentSize";
+const void *const AKMinContentSizeKey = (__bridge const void *)_AKMinContentSizeKey;
+
+@implementation NSViewController (AppKitty)
+
++ (void)load {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        // Category methods are prepended to the class's method list, so the
+        // LAST 'view' entry is the original NSViewController implementation.
+        unsigned int count = 0;
+        Method *methods = class_copyMethodList(self, &count);
+        for (unsigned int i = 0; i < count; i++) {
+            if (sel_isEqual(method_getName(methods[i]), @selector(view))) {
+                _akOriginalViewIMP = method_getImplementation(methods[i]);
+            }
+        }
+        free(methods);
+    });
+}
+
+#pragma mark - Init
+
+- (instancetype)initWithHTML:(NSString *)resourceName {
+    self = [self init];
+    if (self) {
+        [self ak_loadHTMLResource:resourceName];
+    }
+    return self;
+}
+
+- (instancetype)initWithHTMLString:(NSString *)html {
+    self = [self init];
+    if (self) {
+        [self ak_loadHTMLString:html];
+    }
+    return self;
+}
+
+#pragma mark - Loading
+
+- (NSView *)ak_loadHTMLResource:(NSString *)resourceName {
+    NSString *name = resourceName, *type = nil;
+    NSRange dot = [resourceName rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
+                                                 options:NSBackwardsSearch];
+    if (dot.location != NSNotFound) {
+        name = [resourceName substringToIndex:dot.location];
+        type = [resourceName substringFromIndex:dot.location + 1];
+    }
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSString *path = type ? [bundle pathForResource:name ofType:type]
+                         : [bundle pathForResource:name ofType:@"html"];
+    if (!path) {
+        NSLog(@"AppKitty: HTML resource '%@' not found in main bundle", resourceName);
+        return nil;
+    }
+    return [self ak_loadHTMLFile:path];
+}
+
+- (NSView *)ak_loadHTMLFile:(NSString *)path {
+    NSView *view = [[AKParser new] ak_loadHTMLFile:path owner:self error:NULL];
+    if (view) {
+        objc_setAssociatedObject(self, (__bridge const void *)kAKRootViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return view;
+}
+
+- (NSView *)ak_loadHTMLString:(NSString *)html {
+    NSView *view = [[AKParser new] ak_loadHTML:html owner:self error:NULL];
+    if (view) {
+        objc_setAssociatedObject(self, (__bridge const void *)kAKRootViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return view;
+}
+
+- (NSView *)ak_rootView {
+    return (NSView *)objc_getAssociatedObject(self, (__bridge const void *)kAKRootViewKey);
+}
+
+#pragma mark - Element access
+
+- (NSView *)ak_viewForId:(NSString *)elementId {
+    return [self.ak_elementById objectForKey:elementId];
+}
+
+- (NSDictionary<NSString *, NSView *> *)ak_elementById {
+    // Stored on the view controller itself (see AKElementByIdKey in
+    // AKParser.h); no AKParser indirection needed.
+    return (NSDictionary<NSString *, NSView *> *)objc_getAssociatedObject(self, AKElementByIdKey) ?: @{};
+}
+
+- (NSSize)ak_minimumContentSize {
+    NSValue *v = (NSValue *)objc_getAssociatedObject(self, AKMinContentSizeKey);
+    return v ? [v sizeValue] : NSZeroSize;
+}
+
+#pragma mark - View override
+// Category method wins at dispatch: serve the HTML-built view when present,
+// otherwise fall back to the original NSViewController implementation.
+
+- (NSView *)view {
+    NSView *root = [self ak_rootView];
+    if (root) {
+        // AppKit normally invokes -viewDidLoad as part of its view-load
+        // sequence; we pre-build the view, so trigger it exactly once here.
+        if (!objc_getAssociatedObject(self, (__bridge const void *)kAKViewDidLoadKey)) {
+            objc_setAssociatedObject(self, (__bridge const void *)kAKViewDidLoadKey,
+                                     @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            [self viewDidLoad];
+        }
+        return root;
+    }
+    if (_akOriginalViewIMP) {
+        return ((NSView *(*)(id, SEL))_akOriginalViewIMP)(self, @selector(view));
+    }
+    return nil;
+}
+
+@end

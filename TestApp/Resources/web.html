@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty — Web Page Demo</title>
+    <style>
+      body {
+        background-color: #f4f4f7;
+        font-family: "Helvetica Neue";
+        margin: 0;
+        min-width: 480px;   /* adopted as window.contentMinSize */
+        min-height: 400px;
+      }
+      .header {
+        background: linear-gradient(90deg, #1e293b, #4338ca);
+        color: #f8fafc;
+        padding: 12px 16px;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: bold;
+        color: #f8fafc;
+      }
+      .nav {
+        background: linear-gradient(180deg, #334155, #1e293b);
+        padding: 6px 16px;
+      }
+      .nav button {
+        background-color: #0f172a;
+        color: #f8fafc;
+      }
+      .main {
+        padding: 16px;
+      }
+      h1 {
+        font-size: 22px;
+        font-weight: bold;
+        color: #0f172a;
+        margin: 4px 0 8px 0;
+      }
+      .lead {
+        color: #475569;
+        margin-bottom: 10px;
+      }
+      .panel {
+        background-color: #ffffff;
+        border: 1px solid #d0d7de;
+        border-radius: 12px;
+        padding: 12px;
+        margin: 0 0 12px 0;
+      }
+      .row {
+        background-color: #eef2ff;
+        border-radius: 8px;
+        padding: 8px;
+        margin: 8px 0;
+      }
+      .field {
+        background-color: #cffafe;
+      }
+      .btn-primary {
+        background-color: #6366f1;
+        color: #ffffff;
+      }
+      .footer {
+        background: radial-gradient(#475569, #0f172a);
+        color: #cbd5e1;
+        padding: 10px 16px;
+        margin-top: 8px;
+      }
+      .footer label {
+        color: #cbd5e1;
+      }
+      .status {
+        color: #1a7f37;
+        margin-top: 8px;
+        background-color: #ecfdf5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <label class="brand">AppKitty Cloud</label>
+    </div>
+
+    <div class="nav">
+      <!-- Binding names: data-outlet / data-action -->
+      <button type="button" data-outlet="navHome" data-action="navHome:">Home</button>
+      <button type="button" data-action="navDocs:">Docs</button>
+      <button type="button" data-action="navPricing:">Pricing</button>
+      <button type="button" data-outlet="signUpBtn" data-action="signUp:">Sign up</button>
+    </div>
+
+    <div class="main">
+      <h1 id="headline">Build macOS UIs with HTML</h1>
+      <label class="lead">AppKitty turns a web page into live AppKit views — no XIB, no Interface Builder, no re-layout code.</label>
+
+      <div class="panel">
+        <div class="row">
+          <label>Email:</label>
+          <input type="text" id="emailField" data-outlet="emailField" data-action="emailEdited:"
+                 class="field" placeholder="you@example.com" style="width: 170px;" />
+          <button type="button" class="btn-primary" data-action="subscribe:">Subscribe</button>
+        </div>
+        <div class="row">
+          <input type="checkbox" data-outlet="termsCheck" value="true" />
+          <label>I accept the terms and the 13px default font.</label>
+        </div>
+        <label class="status" id="statusLabel" data-outlet="statusLabel">Ready. (Type in the email field and press Return.)</label>
+      </div>
+
+      <div class="panel">
+        <div class="row">
+          <img src="icon.png" width="40" height="40" />
+          <label>Icons load from the bundle. Buttons stay fixed while text wraps.</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <label>© 2026 AppKitty — rendered by AppKit, not a browser.</label>
+    </div>
+  </body>
+</html>

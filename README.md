@@ -1,0 +1,68 @@
+# AppKitty
+
+HTML + CSS instead of XIB — a Cocoa/AppKit extension that parses well-formed
+HTML documents into native `NSView`/`NSControl` hierarchies.
+
+## Layout
+
+- `AppKitty/` — the framework (Objective-C, ARC)
+  - `AKStyle.{h,m}` — CSS parsing: colors, fonts, box model (padding/margin/border,
+    `border-radius`), `background: linear-gradient(...)` / `radial-gradient(...)`,
+    text alignment; stylesheet rules for tag / `.class` / `#id` selectors (incl.
+    descendant selectors like `.nav button`) plus inline `style="..."` merging
+    (inline wins).
+  - `AKParser.{h,m}` — `NSXMLParser`-based SAX parser that builds the view
+    hierarchy on the fly:
+    - `div` → `NSBox` (border/fill when styled) with a flipped content view
+    - `label`/`span`/`p` → non-editable `NSTextField`
+    - `button` → `NSButton`
+    - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`
+    - `img` → `NSImageView` (loads relative to the HTML file's directory)
+    - registers `id="..."` elements in the owner's `elementById` table
+    - binds `data-outlet="ivar"` to the owner's ivars/properties (KVC)
+    - binds `data-action="selector:"` to the owner as target/action
+      (fires on click for buttons, and when editing ends for `<input type=text>`)
+    - `background: linear-gradient(...)` / `radial-gradient(...)` → `CAGradientLayer`
+    - `border-radius` → rounded corners on the container + its content view
+    - `body { min-width / min-height }` → exposed as `ak_minimumContentSize`
+      for apps to adopt as `window.contentMinSize`
+  - `NSViewController+AppKitty.{h,m}` — category with
+    `initWithHTMLFile:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`
+    and a `view` override so `vc.view` serves the HTML-built hierarchy
+    (original implementation preserved and used as fallback).
+
+- `TestApp/` — demo app ("AppKitty Pilot")
+  - `TestViewController` declares `IBOutlet` ivars + `IBAction`s exactly as it
+    would for a XIB; they are wired purely from `pivot.html`.
+  - `pivot.html` — sample document with a `<style>` block, cards, an input,
+    a checkbox, buttons (`action="onStart:"` / `action="closeWindow:"`) and an
+    `img` with `width`/`height` attributes.
+
+## Build & run
+
+```sh
+xcodebuild -project AppKitty.xcodeproj -target AppKittyTest -configuration Debug build
+open build/Debug/AppKittyTest.app
+```
+
+The app prints the built hierarchy, the `elementById` table and the root frame
+to the log. Clicking **Start!** updates the status label from the name field
+and checkbox state; **Close** closes the window via `closeWindow:`.
+
+## Notes / PoC scope
+
+- Binding attributes use the unified, HTML5-valid names `data-outlet` /
+  `data-action`.
+- Minimum window size: declare `body { min-width: 480px; min-height: 400px; }`
+  in the HTML and adopt it via `window.contentMinSize = vc.ak_minimumContentSize;`
+  (the parser also lays the document out at `min-width` when no explicit
+  `width` is set).
+- Gradients are drawn with `CAGradientLayer` (linear + radial). `border-radius`
+  rounds both the `NSBox` and its content view so the fill/border/gradient clip.
+- Layout is a simple vertical flow (top-left origin via a flipped container)
+  plus absolute positioning via `position:absolute; left/top`.
+- HTML must be well-formed (XML-compatible); `<style>` blocks are collected and
+  applied to following elements.
+- `elementById` is stored on the owner via `objc_setAssociatedObject`, so no
+  `NSViewController` subclassing is required.
+- Static framework + `-ObjC` link flag ensure the category is loaded.

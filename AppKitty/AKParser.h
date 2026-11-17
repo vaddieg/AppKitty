@@ -1,0 +1,39 @@
+#import <Cocoa/Cocoa.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// SAX-based HTML/CSS-to-NSView parser (see DRAFT.md).
+///
+/// AKParser builds an NSView/NSControl hierarchy from a (well-formed) HTML
+/// document, applies the referenced <style> block and inline style
+/// attributes, positions views with AppKit's frame system and:
+///   - registers every element with an "id" in owner's elementById table
+///   - binds elements with data-outlet="<ivar>" to owner's ivars (KVC)
+///   - binds elements with data-action="<selector>:" to owner's IBActions
+@interface AKParser : NSObject
+
+/// Parse |html| (must be well-formed XML-compatible HTML).
+/// |owner| is normally the NSViewController that will display the result.
+- (nullable NSView *)ak_loadHTML:(NSString *)html
+                           owner:(nullable id)owner
+                           error:(NSError **)error;
+
+/// Convenience: load an HTML file (paths relative to |baseURL|).
+- (nullable NSView *)ak_loadHTMLFile:(NSString *)path
+                              owner:(nullable id)owner
+                              error:(NSError **)error;
+
+/// Associated-object key under which the element-by-id table is attached to
+/// the owner (normally the NSViewController). The key is owned by the
+/// NSViewController (AppKitty) category, which reads the table directly;
+/// AKParser only writes to it.
+extern const void *const AKElementByIdKey;
+
+/// Associated-object key under which the document's minimum content size
+/// (an NSValue-wrapped NSSize from `body { min-width/min-height }`) is
+/// attached to the owner. Zero size when the document declares none.
+extern const void *const AKMinContentSizeKey;
+
+@end
+
+NS_ASSUME_NONNULL_END

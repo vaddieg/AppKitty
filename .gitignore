@@ -1,0 +1,12 @@
+# Build output
+build/
+DerivedData/
+*.o
+*.dSYM/
+
+# Xcode user state
+xcuserdata/
+*.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+
+# macOS
+.DS_Store

@@ -1,0 +1,795 @@
+#import "AKParser.h"
+#import "AKStyle.h"
+#import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
+
+static NSString * const kAKStyleKey = @"ak.style";
+// The AKElementByIdKey definition lives in NSViewController+AppKitty.m
+// (the category owns the associated object; see AKParser.h for the extern).
+
+FOUNDATION_EXPORT NSString * const AKErrorDomain;
+typedef NS_ENUM(NSInteger, AKError) {
+    AKParseError = 1,
+};
+
+NSString * const AKErrorDomain = @"AppKitty";
+
+#pragma mark - Flipped container view (top-left origin layout)
+
+@interface AKFlippedView : NSView
+@end
+
+@implementation AKFlippedView
+- (BOOL)isFlipped { return YES; }
+
+// Keep the CSS gradient background sublayer ("ak.gradient") glued to the
+// view bounds as it resizes (autoresizing mask drives the frame change;
+// this just syncs the layer geometry — no re-layout pass).
+- (void)layout {
+    [super layout];
+    if (self.layer) {
+        for (CALayer *sub in self.layer.sublayers) {
+            if ([sub.name isEqualToString:@"ak.gradient"]) sub.frame = self.bounds;
+        }
+    }
+}
+@end
+
+#pragma mark - Parser context (one entry per open element)
+
+@interface AKCtx : NSObject
+@property (nonatomic, strong) NSView *host;        // where child views attach
+@property (nonatomic, strong) AKStyle *style;      // resolved style
+@property (nonatomic, copy) NSString *tag;
+@property (nonatomic, copy) NSArray<NSString *> *classes;
+@property (nonatomic, strong) NSMutableString *text;
+@property (nonatomic, assign) BOOL isStyleTag;
+@end
+
+@implementation AKCtx
+@end
+
+#pragma mark - AKParser
+
+@interface AKParser () <NSXMLParserDelegate>
+@property (nonatomic, strong) AKStylesheet *sheet;
+@property (nonatomic, strong) NSMutableString *cssBuffer;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSView *> *elementById;
+@property (nonatomic, strong) NSMutableArray<AKCtx *> *stack;
+@property (nonatomic, weak) id owner;
+@property (nonatomic, copy) NSString *baseURLString;
+@property (nonatomic, strong) NSView *rootView;
+@property (nonatomic, assign) BOOL failed;
+// Views whose autoresizing mask was computed during layout; applied in one
+// pass once every container has reached its final size (see
+// parserDidEndDocument:). The mask itself lives in an associated object.
+@property (nonatomic, strong) NSMutableArray<NSView *> *pendingMaskViews;
+@end
+
+static const void *kAKPendingMaskKey = &kAKPendingMaskKey;
+
+/// Block-level views (p, h1–h6, …) are marked with this flag so the flow
+/// direction matches HTML: a container with a block child flows vertically;
+/// a container of only inline content (label/input/button/img) flows
+/// left-to-right in a single line.
+static void *const kAKBlockViewKey = &kAKBlockViewKey;
+
+@implementation AKParser
+
+
+#pragma mark - Public API
+
+- (NSView *)ak_loadHTML:(NSString *)html
+                  owner:(id)owner
+                  error:(NSError **)error {
+    return [self ak_loadHTMLString:html owner:owner error:error];
+}
+
+- (NSView *)ak_loadHTMLFile:(NSString *)path
+                      owner:(id)owner
+                      error:(NSError **)error {
+    NSString *full = [path hasPrefix:@"/"] ? path : [NSFileManager.defaultManager.currentDirectoryPath stringByAppendingPathComponent:path];
+    NSData *data = [NSData dataWithContentsOfFile:full];
+    if (!data) {
+        if (error) *error = [NSError errorWithDomain:AKErrorDomain code:AKParseError
+                                            userInfo:@{NSLocalizedDescriptionKey:
+                                                       [NSString stringWithFormat:@"Cannot read HTML file: %@", path]}];
+        return nil;
+    }
+    self.baseURLString = [NSString stringWithUTF8String:[full fileSystemRepresentation]];
+    return [self ak_loadHTMLString:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
+                             owner:owner
+                             error:error];
+}
+
+- (NSView *)ak_loadHTMLString:(NSString *)html
+                        owner:(id)owner
+                        error:(NSError **)error {
+    self.owner = owner;
+    self.cssBuffer = [NSMutableString string];
+    self.elementById = [NSMutableDictionary dictionary];
+    self.stack = [NSMutableArray array];
+    self.failed = NO;
+    self.rootView = nil;
+    self.pendingMaskViews = [NSMutableArray array];
+
+    NSXMLParser *parser = [[NSXMLParser alloc] initWithData:[html dataUsingEncoding:NSUTF8StringEncoding]];
+    parser.delegate = self;
+    if (![parser parse]) {
+        if (error) {
+            NSError *pe = [parser parserError];
+            *error = [NSError errorWithDomain:AKErrorDomain code:AKParseError
+                                      userInfo:@{NSLocalizedDescriptionKey: pe.debugDescription ?: @"HTML parse failed"}];
+        }
+        return nil;
+    }
+    if (self.failed) {
+        if (error) *error = [NSError errorWithDomain:AKErrorDomain code:AKParseError
+                                            userInfo:@{NSLocalizedDescriptionKey: @"HTML parse failed"}];
+        return nil;
+    }
+
+    if (self.owner) {
+        objc_setAssociatedObject(self.owner, AKElementByIdKey, self.elementById, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSView *root = self.rootView ?: [self ak_makeContainer:[[AKStyle alloc] init] withBorder:NO];
+    return root;
+}
+
+#pragma mark - NSXMLParserDelegate
+
+- (void)parserDidStartDocument:(NSXMLParser *)parser {
+    // Everything before <body> attaches to a throw-away host.
+    AKCtx *ctx = [[AKCtx alloc] init];
+    ctx.host = [AKFlippedView new];
+    ctx.style = [[AKStyle alloc] init];
+    ctx.text = [NSMutableString string];
+    [self.stack addObject:ctx];
+}
+
+- (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)name
+                                         namespaceURI:(NSString *)namespaceURI
+                                          qualifiedName:(NSString *)qName
+                                               attributes:(NSDictionary<NSString *, NSString *> *)attributes {
+    NSString *tag = name.lowercaseString;
+    AKCtx *top = self.stack.lastObject;
+
+    if ([tag isEqualToString:@"style"]) {
+        AKCtx *ctx = [[AKCtx alloc] init];
+        ctx.host = top.host;
+        ctx.style = [[AKStyle alloc] init];
+        ctx.tag = tag;
+        ctx.text = [NSMutableString string];
+        ctx.isStyleTag = YES;
+        [self.stack addObject:ctx];
+        return;
+    }
+
+    if ([tag isEqualToString:@"html"] || [tag isEqualToString:@"head"] ||
+        [tag isEqualToString:@"form"] || [tag isEqualToString:@"title"] ||
+        [tag isEqualToString:@"meta"] || [tag isEqualToString:@"link"]) {
+        AKCtx *ctx = [[AKCtx alloc] init];
+        ctx.host = top.host;
+        ctx.style = [[AKStyle alloc] init];
+        ctx.tag = tag;
+        ctx.text = [NSMutableString string];
+        [self.stack addObject:ctx];
+        return;
+    }
+
+    // Resolve style: stylesheet rules, then inline style attribute.
+    NSString *eid = attributes[@"id"];
+    NSArray<NSString *> *classes = [[attributes[@"class"] componentsSeparatedByString:@" "]
+                                    filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != ''"]];
+    AKStyle *style = [self ak_resolveStyle:tag id:eid classes:classes] ?: [[AKStyle alloc] init];
+    [style ak_mergeFrom:[AKStyle ak_styleFromInlineCSS:attributes[@"style"]]];
+
+    if ([tag isEqualToString:@"body"]) {
+        self.rootView = [self ak_makeContainer:style withBorder:(style.borderWidth > 0 || style.backgroundColor != nil)];
+        [self ak_applyStyle:style toView:self.rootView];
+        AKCtx *ctx = [[AKCtx alloc] init];
+        ctx.host = [self ak_contentHost:self.rootView];
+        ctx.style = style;
+        ctx.tag = tag;
+        ctx.classes = classes;
+        ctx.text = [NSMutableString string];
+        [self.stack addObject:ctx];
+        return;
+    }
+
+    // HTML width/height attributes (img, etc.)
+    if (!style.hasWidth && attributes[@"width"]) {
+        double w = [attributes[@"width"] doubleValue];
+        if (w > 0) { style.width = w; style.hasWidth = YES; }
+    }
+    if (!style.hasHeight && attributes[@"height"]) {
+        double h = [attributes[@"height"] doubleValue];
+        if (h > 0) { style.height = h; style.hasHeight = YES; }
+    }
+
+    NSView *view = [self ak_viewForTag:tag attributes:attributes style:style];
+    if (!view) {  // unknown tag: treat as transparent container
+        NSLog(@"AppKitty: unsupported HTML element '<%@>' — rendered as a transparent container", tag);
+        AKCtx *ctx = [[AKCtx alloc] init];
+        ctx.host = top.host;
+        ctx.style = style;
+        ctx.tag = tag;
+        ctx.classes = classes;
+        ctx.text = [NSMutableString string];
+        [self.stack addObject:ctx];
+        return;
+    }
+
+    [top.host addSubview:view positioned:NSWindowAbove relativeTo:nil];
+    [self ak_applyStyle:style toView:view];
+
+    // Register / bind.
+    if (eid.length > 0) self.elementById[eid] = view;
+    [self ak_bindAttributes:attributes toView:view];
+
+    AKCtx *ctx = [[AKCtx alloc] init];
+    ctx.host = [view isKindOfClass:NSBox.class] ? ((NSBox *)view).contentView : view;
+    ctx.style = style;
+    ctx.tag = tag;
+    ctx.classes = classes;
+    ctx.text = [NSMutableString string];
+    [self.stack addObject:ctx];
+}
+
+/// Style for the current element, with the ancestor chain (for descendant
+/// selectors like ".nav button"). Inline `style=` is merged by the caller.
+- (nullable AKStyle *)ak_resolveStyle:(NSString *)tag id:(nullable NSString *)eid classes:(NSArray<NSString *> *)classes {
+    NSMutableArray<NSString *> *anc = [NSMutableArray array];
+    for (AKCtx *ctx in self.stack) {
+        if (ctx.tag.length > 0) [anc addObject:ctx.tag];
+        for (NSString *c in ctx.classes) {
+            [anc addObject:[@"." stringByAppendingString:c.lowercaseString]];
+        }
+    }
+    return [self.sheet ak_styleForTag:tag id:eid classes:classes ancestorTokens:anc];
+}
+
+- (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)string {
+    AKCtx *ctx = self.stack.lastObject;
+    if (ctx.isStyleTag) {
+        [self.cssBuffer appendString:string];
+    } else {
+        [ctx.text appendString:string];
+    }
+}
+
+- (void)parser:(NSXMLParser *)parser didEndElement:(NSString *)name
+                                       namespaceURI:(NSString *)namespaceURI
+                                        qualifiedName:(NSString *)qName {
+    AKCtx *ctx = self.stack.lastObject;
+    [self.stack removeLastObject];
+    if (ctx.isStyleTag) {
+        self.sheet = [[AKStylesheet alloc] initWithCSS:self.cssBuffer];
+        return;
+    }
+
+    NSString *trimmed = [ctx.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (trimmed.length == 0) return;
+
+    NSView *view = ctx.host;
+    if ([view isKindOfClass:NSTextField.class] && !((NSTextField *)view).editable) {
+        NSTextField *tf = (NSTextField *)view;
+        if (tf.stringValue.length == 0) tf.stringValue = trimmed;
+    } else if ([view isKindOfClass:NSButton.class]) {
+        NSButton *b = (NSButton *)view;
+        if (b.title.length == 0) b.title = trimmed;
+        [self ak_applyButtonTitleColor:b];
+    } else if ([view isKindOfClass:NSBox.class]) {
+        // Text content of a block: render as a label child.
+        NSTextField *label = [self ak_makeLabel:trimmed style:ctx.style];
+        NSBox *box = (NSBox *)view;
+        if (![box.contentView isKindOfClass:AKFlippedView.class]) box.contentView = [AKFlippedView new];
+        [box.contentView addSubview:label positioned:NSWindowAbove relativeTo:nil];
+    } else if ([view isKindOfClass:AKFlippedView.class]) {
+        // Text of an unknown inline tag (b, i, …) under a generic content host.
+        NSTextField *label = [self ak_makeLabel:trimmed style:ctx.style];
+        [view addSubview:label positioned:NSWindowAbove relativeTo:nil];
+    }
+}
+
+- (void)parserDidEndDocument:(NSXMLParser *)parser {
+    if (!self.sheet) self.sheet = [[AKStylesheet alloc] initWithCSS:self.cssBuffer];
+    NSView *root = self.rootView ?: self.stack.firstObject.host;
+    if (!root) return;
+
+    AKStyle *rs = [self ak_styleOf:root];
+    // Document width: explicit width wins; else the body's min-width; else 480.
+    CGFloat rootW = rs.hasWidth ? rs.width : MAX(480.0, rs.minWidth);
+    CGFloat contentW = rootW - rs.paddingLeft - rs.paddingRight;
+    CGFloat h = [self ak_layoutHost:[self ak_contentHost:root] style:rs contentWidth:contentW fixedAncestor:NO];
+    [root setFrame:NSMakeRect(0, 0, rootW, h + rs.paddingTop + rs.paddingBottom)];
+    [root setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    // Every box is now at its final size, so it is safe to activate the
+    // autoresizing masks. Doing it here (rather than mid-layout) avoids the
+    // delta-stretch caused by NSBox finalizing its contentView.
+    [self ak_applyPendingMasks];
+    // Final sizes are in place: resize gradient background sublayers (sized
+    // at parse time, when containers were still 0×0) to their containers.
+    [self ak_syncGradientLayersIn:root];
+    // Expose the document's minimum content size (body { min-width/min-height })
+    // to the owner, so an app can adopt it as window.contentMinSize.
+    if (self.owner && (rs.hasMinWidth || rs.hasMinHeight)) {
+        NSSize min = NSMakeSize(rs.hasMinWidth ? rs.minWidth : 0,
+                                rs.hasMinHeight ? rs.minHeight : 0);
+        objc_setAssociatedObject(self.owner, AKMinContentSizeKey,
+                                 [NSValue valueWithSize:min], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    self.rootView = root;
+}
+
+// One-shot: glue every "ak.gradient" sublayer to its view's current bounds.
+// (AKFlippedView -layout keeps them in sync on later window resizes.)
+- (void)ak_syncGradientLayersIn:(NSView *)v {
+    if (!v) return;
+    if (v.layer) {
+        for (CALayer *s in v.layer.sublayers) {
+            if ([s.name isEqualToString:@"ak.gradient"]) s.frame = v.bounds;
+        }
+    }
+    if ([v isKindOfClass:NSBox.class]) {
+        [self ak_syncGradientLayersIn:((NSBox *)v).contentView];
+        return;
+    }
+    for (NSView *s in v.subviews) [self ak_syncGradientLayersIn:s];
+}
+
+- (void)parser:(NSXMLParser *)parser parseErrorOccurred:(NSError *)parseError {
+    self.failed = YES;
+}
+
+- (void)parser:(NSXMLParser *)parser fatalErrorOccurred:(NSError *)parseError {
+    self.failed = YES;
+}
+
+#pragma mark - View factory
+
+- (NSView *)ak_viewForTag:(NSString *)tag attributes:(NSDictionary<NSString *, NSString *> *)a style:(AKStyle *)s {
+    if ([tag isEqualToString:@"div"]) {
+        return [self ak_makeContainer:s withBorder:(s.borderWidth > 0 || s.backgroundColor != nil)];
+    }
+    if ([tag isEqualToString:@"label"] || [tag isEqualToString:@"span"] || [tag isEqualToString:@"p"] ||
+        [tag isEqualToString:@"h1"] || [tag isEqualToString:@"h2"] || [tag isEqualToString:@"h3"] ||
+        [tag isEqualToString:@"h4"] || [tag isEqualToString:@"h5"] || [tag isEqualToString:@"h6"] ||
+        [tag isEqualToString:@"b"] || [tag isEqualToString:@"strong"] ||
+        [tag isEqualToString:@"i"] || [tag isEqualToString:@"em"]) {
+        if ([tag hasPrefix:@"h"] && tag.length == 2) {
+            NSInteger level = [tag characterAtIndex:1] - '0';
+            if (level >= 1 && level <= 6 && !s.hasFontSize) {
+                s.fontSize = 24.0 - (CGFloat)(level - 1) * 2.0;  // h1=24 … h6=14
+                s.hasFontSize = YES;
+            }
+            s.bold = YES;
+        }
+        if ([tag isEqualToString:@"b"] || [tag isEqualToString:@"strong"]) s.bold = YES;
+        if ([tag isEqualToString:@"i"] || [tag isEqualToString:@"em"]) s.italic = YES;
+        NSTextField *label = [self ak_makeLabel:@"" style:s];
+        // p and headings are block-level in HTML; they force vertical flow
+        // in their parent and wrap at the available width.
+        if ([tag isEqualToString:@"p"] || ([tag hasPrefix:@"h"] && tag.length == 2)) {
+            objc_setAssociatedObject(label, kAKBlockViewKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return label;
+    }
+    if ([tag isEqualToString:@"button"]) {
+        NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:NULL];
+        b.bezelStyle = NSBezelStyleRounded;
+        return b;
+    }
+    if ([tag isEqualToString:@"input"]) {
+        NSString *type = (a[@"type"] ?: @"text").lowercaseString;
+        if ([type isEqualToString:@"checkbox"]) {
+            NSButton *b = [NSButton checkboxWithTitle:@"" target:nil action:NULL];
+            if ([a[@"value"] isEqualToString:@"true"] || [a[@"value"] isEqualToString:@"checked"] || a[@"checked"]) {
+                b.state = NSControlStateValueOn;
+            }
+            return b;
+        }
+        if ([type isEqualToString:@"radio"]) {
+            return [NSButton radioButtonWithTitle:@"" target:nil action:NULL];
+        }
+        if ([type isEqualToString:@"button"]) {
+            return [NSButton buttonWithTitle:@"" target:nil action:NULL];
+        }
+        NSTextField *tf = [[NSTextField alloc] initWithFrame:NSZeroRect];
+        tf.editable = YES;
+        tf.bezeled = YES;
+        tf.bezelStyle = NSTextFieldSquareBezel;
+        tf.selectable = YES;
+        if (a[@"value"].length > 0) tf.stringValue = a[@"value"];
+        if (a[@"placeholder"].length > 0) tf.placeholderString = a[@"placeholder"];
+        return tf;
+    }
+    if ([tag isEqualToString:@"img"]) {
+        NSImageView *iv = [[NSImageView alloc] init];
+        iv.imageScaling = NSImageScaleProportionallyUpOrDown;
+        iv.image = [self ak_imageForSrc:a[@"src"]];
+        return iv;
+    }
+    return nil;
+}
+
+- (NSView *)ak_makeContainer:(AKStyle *)style withBorder:(BOOL)bordered {
+    NSBox *box = [[NSBox alloc] init];
+    box.titlePosition = NSNoTitle;
+    box.boxType = NSBoxCustom;
+    box.borderType = bordered ? NSLineBorder : NSNoBorder;
+    AKFlippedView *content = [AKFlippedView new];
+    content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    box.contentView = content;
+    return box;
+}
+
+- (NSTextField *)ak_makeLabel:(NSString *)text style:(AKStyle *)style {
+    NSTextField *tf = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    tf.editable = NO;
+    tf.selectable = NO;
+    tf.bezeled = NO;
+    tf.drawsBackground = style.backgroundColor != nil;
+    tf.stringValue = text ?: @"";
+    tf.cell.wraps = YES;
+    tf.lineBreakMode = NSLineBreakByWordWrapping;
+    return tf;
+}
+
+#pragma mark - Resources
+
+- (NSImage *)ak_imageForSrc:(NSString *)src {
+    if (src.length == 0) return nil;
+
+    // Split "icon.png" into ("icon", "png"); bare names get a nil type.
+    NSString *name = src, *type = nil;
+    NSRange dot = [src rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
+                                        options:NSBackwardsSearch];
+    if (dot.location != NSNotFound) {
+        name = [src substringToIndex:dot.location];
+        type = [src substringFromIndex:dot.location + 1];
+    }
+
+    // 1) Built-in resources via NSBundle: main bundle first, then the
+    //    framework bundle (in case assets ship with the framework).
+    NSArray<NSBundle *> *bundles = @[[NSBundle mainBundle],
+                                     [NSBundle bundleForClass:[AKParser class]]];
+    for (NSBundle *bundle in bundles) {
+        NSString *path = type ? [bundle pathForResource:name ofType:type] : nil;
+        if (!path && !type) {
+            for (NSString *t in @[@"png", @"pdf", @"tiff", @"icns"]) {
+                path = [bundle pathForResource:name ofType:t];
+                if (path) break;
+            }
+        }
+        if (path) {
+            NSImage *image = [[NSImage alloc] initWithContentsOfFile:path];
+            if (image) return image;
+        }
+    }
+
+    // 2) Absolute path (explicit file reference outside the bundle).
+    if ([src hasPrefix:@"/"]) {
+        NSImage *image = [[NSImage alloc] initWithContentsOfFile:src];
+        if (image) return image;
+    }
+
+    // 3) Relative to the HTML document (dev convenience; not needed for
+    //    built-in resources).
+    if (self.baseURLString.length > 0) {
+        NSString *path = [self.baseURLString stringByAppendingPathComponent:src];
+        NSImage *image = [[NSImage alloc] initWithContentsOfFile:path];
+        if (image) return image;
+    }
+    NSLog(@"AppKitty: image resource '%@' not found", src);
+    return nil;
+}
+
+#pragma mark - Styling
+
+- (void)ak_applyStyle:(AKStyle *)s toView:(NSView *)v {
+    if ([v isKindOfClass:NSBox.class]) {
+        NSBox *box = (NSBox *)v;
+        box.borderColor = s.borderColor;
+        box.borderWidth = s.borderWidth;
+        box.fillColor = s.backgroundColor;
+    }
+    if ([v isKindOfClass:NSTextField.class]) {
+        NSTextField *tf = (NSTextField *)v;
+        tf.font = [s ak_font];
+        tf.textColor = s.textColor ?: [NSColor labelColor];
+        tf.alignment = s.textAlign;
+        tf.drawsBackground = s.backgroundColor != nil;
+        tf.backgroundColor = s.backgroundColor;
+        if (s.borderWidth > 0) {
+            tf.bezeled = YES;
+            tf.bezelStyle = NSTextFieldSquareBezel;
+        }
+    }
+    if ([v isKindOfClass:NSButton.class]) {
+        NSButton *b = (NSButton *)v;
+        b.font = [s ak_font];
+        b.contentTintColor = s.textColor;
+        if (s.backgroundColor) b.bezelColor = s.backgroundColor;
+        [self ak_applyButtonTitleColor:b];
+    }
+    // Appearance: gradient background (CAGradientLayer) and rounded corners.
+    if (s.hasGradient) [self ak_applyGradient:s toView:v];
+    if (s.borderRadius > 0) [self ak_applyCornerRadius:s toView:v];
+
+    objc_setAssociatedObject(v, (__bridge const void *)kAKStyleKey, s, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSView *)ak_gradientTarget:(NSView *)v {
+    return [v isKindOfClass:NSBox.class] ? ((NSBox *)v).contentView : v;
+}
+
+- (void)ak_applyGradient:(AKStyle *)s toView:(NSView *)v {
+    NSView *target = [self ak_gradientTarget:v];
+    // The NSBox cell paints an opaque fill behind the content view; clear it
+    // so the gradient (drawn on the content view) is what shows.
+    if ([v isKindOfClass:NSBox.class]) ((NSBox *)v).fillColor = nil;
+    target.wantsLayer = YES;
+    if (target.layer == nil) return;
+    for (CALayer *sub in [target.layer.sublayers copy]) {
+        if ([sub.name isEqualToString:@"ak.gradient"]) [sub removeFromSuperlayer];
+    }
+    CAGradientLayer *g = [CAGradientLayer layer];
+    g.name = @"ak.gradient";
+    g.frame = target.bounds;
+    NSMutableArray<id> *cgColors = [NSMutableArray array];
+    for (NSColor *c in s.gradientColors) {
+        struct CGColor *cg = [c CGColor];
+        if (cg) [cgColors addObject:(__bridge id)cg];
+    }
+    g.colors = [cgColors copy];
+    if (s.gradientIsRadial) {
+        g.type = kCAGradientLayerRadial;
+        g.startPoint = CGPointMake(0.5, 0.5);
+        g.endPoint = CGPointMake(0.5, 0.0);  // radius = half the height
+    } else {
+        g.type = kCAGradientLayerAxial;
+        // CSS angle: 0deg = to top, 90deg = to right (clockwise).
+        CGFloat rad = s.gradientAngle * M_PI / 180.0;
+        CGFloat dx = sin(rad), dy = -cos(rad);
+        g.startPoint = CGPointMake(0.5 - dx / 2, 0.5 - dy / 2);
+        g.endPoint = CGPointMake(0.5 + dx / 2, 0.5 + dy / 2);
+    }
+    [target.layer insertSublayer:g atIndex:0];
+}
+
+- (void)ak_applyCornerRadius:(AKStyle *)s toView:(NSView *)v {
+    // Round the container itself so the cell-drawn fill/border clip too…
+    if ([v isKindOfClass:NSBox.class]) {
+        NSBox *box = (NSBox *)v;
+        box.wantsLayer = YES;
+        if (box.layer) {
+            box.layer.cornerRadius = s.borderRadius;
+            box.layer.masksToBounds = YES;
+        }
+    }
+    // …and the content view so the gradient sublayer clips as well.
+    NSView *target = [self ak_gradientTarget:v];
+    target.wantsLayer = YES;
+    if (target.layer) {
+        target.layer.cornerRadius = s.borderRadius;
+        target.layer.masksToBounds = YES;
+    }
+}
+
+/// A standard NSButton draws its title in the system label color; the only
+/// reliable way to recolor it is an attributed title.
+- (void)ak_applyButtonTitleColor:(NSButton *)b {
+    AKStyle *s = [self ak_styleOf:b];
+    if (!s || !s.textColor || b.title.length == 0) return;
+    NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
+    attrs[NSForegroundColorAttributeName] = s.textColor;
+    NSFont *font = [s ak_font];
+    if (font) attrs[NSFontAttributeName] = font;
+    b.attributedTitle = [[NSAttributedString alloc] initWithString:b.title attributes:attrs];
+}
+
+- (AKStyle *)ak_styleOf:(NSView *)v {
+    return (AKStyle *)objc_getAssociatedObject(v, (__bridge const void *)kAKStyleKey);
+}
+
+- (NSView *)ak_contentHost:(NSView *)v {
+    if ([v isKindOfClass:NSBox.class]) {
+        NSBox *box = (NSBox *)v;
+        if (![box.contentView isKindOfClass:AKFlippedView.class]) {
+            AKFlippedView *cv = [AKFlippedView new];
+            box.contentView = cv;
+        }
+        return box.contentView;
+    }
+    return v;
+}
+
+#pragma mark - Owner bindings (data-outlet / data-action)
+
+// Binding attributes use the unified `data-` names (HTML5-valid custom
+// attributes): data-outlet="<ivar>" and data-action="<selector>:").
+- (void)ak_bindAttributes:(NSDictionary<NSString *, NSString *> *)a toView:(NSView *)v {
+    if (!self.owner) return;
+
+    NSString *outlet = a[@"data-outlet"];
+    if (outlet.length > 0) {
+        SEL setter = NSSelectorFromString(
+            [NSString stringWithFormat:@"set%@%@:", [outlet substringToIndex:1].uppercaseString, [outlet substringFromIndex:1]]);
+        if ([self.owner respondsToSelector:setter]) {
+            @try {
+                [self.owner setValue:v forKey:outlet];
+            } @catch (NSException *e) {
+                NSLog(@"AppKitty: outlet binding failed for '%@': %@", outlet, e.reason);
+            }
+        } else {
+            NSLog(@"AppKitty: owner has no outlet '%@'", outlet);
+        }
+    }
+
+    NSString *action = a[@"data-action"];
+    if (action.length > 0) {
+        SEL sel = NSSelectorFromString(action);
+        if (![self.owner respondsToSelector:sel]) {
+            NSLog(@"AppKitty: action='%@' is not implemented by %@ — the control will do nothing on click",
+                  action, NSStringFromClass([self.owner class]));
+            return;
+        }
+        if ([v isKindOfClass:NSButton.class]) {
+            [(NSButton *)v setTarget:self.owner];
+            [(NSButton *)v setAction:sel];
+        } else if ([v isKindOfClass:NSTextField.class]) {
+            [(NSTextField *)v setTarget:self.owner];
+            [(NSTextField *)v setAction:sel];
+        } else {
+            NSLog(@"AppKitty: action='%@' on <%@> is not bindable (only NSButton/NSTextField are supported)",
+                  action, NSStringFromClass([v class]));
+        }
+    }
+}
+
+#pragma mark - Layout (vertical flow for block children, single line for inline)
+
+- (BOOL)ak_hostFlowsVertically:(NSView *)host {
+    for (NSView *child in [host subviews]) {
+        if ([child isKindOfClass:NSBox.class]) return YES;
+        if (objc_getAssociatedObject(child, kAKBlockViewKey)) return YES;
+    }
+    return NO;
+}
+
+- (CGFloat)ak_layoutInlineHost:(NSView *)host style:(AKStyle *)s {
+    // Single line, left to right. Simplification: every element gets a fixed
+    // left margin (its CSS margin, or a default 8px gap) and is
+    // non-resizable — no WidthSizable masks, no re-layout on window resize.
+    CGFloat x = s.paddingLeft;
+    CGFloat top = s.paddingTop;
+    CGFloat maxH = 0;
+    BOOL first = YES;
+    for (NSView *child in [host subviews]) {
+        AKStyle *cs = [self ak_styleOf:child];
+        if (!cs) continue;
+
+        if ([child isKindOfClass:NSControl.class]) {
+            [(NSControl *)child sizeToFit];
+        }
+        NSSize fit = child.frame.size;
+        CGFloat w = cs.hasWidth ? cs.width : fit.width;
+        CGFloat h = cs.hasHeight ? cs.height
+                                 : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+        if ([child isKindOfClass:NSImageView.class]) {
+            if (!cs.hasWidth && !cs.hasHeight) {
+                NSImage *img = [(NSImageView *)child image];
+                if (img && img.size.width > 0) { w = img.size.width; h = img.size.height; }
+            }
+            if (w <= 0 || h <= 0) { w = 100; h = 100; }
+        }
+        [child setFrameSize:NSMakeSize(w, h)];
+
+        CGFloat leftMargin = first ? 0 : (cs.marginLeft > 0 ? cs.marginLeft : 8.0);
+        CGFloat marginTop = cs.marginTop > 0 ? cs.marginTop : 0;
+        [child setFrameOrigin:NSMakePoint(x + leftMargin, top + marginTop)];
+        x += leftMargin + w + (cs.marginRight > 0 ? cs.marginRight : 0);
+        maxH = MAX(maxH, h + marginTop + (cs.marginBottom > 0 ? cs.marginBottom : 0));
+        first = NO;
+
+        // Fixed size, pinned top-left; recorded (not applied) like the
+        // vertical layout, and applied in the single final pass.
+        objc_setAssociatedObject(child, kAKPendingMaskKey,
+                                 @(NSViewMaxXMargin | NSViewMaxYMargin),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self.pendingMaskViews addObject:child];
+    }
+    return top + maxH;
+}
+
+- (CGFloat)ak_layoutHost:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    if (![self ak_hostFlowsVertically:host]) {
+        return [self ak_layoutInlineHost:host style:s];
+    }
+
+    CGFloat x0 = s.paddingLeft;
+    CGFloat y = s.paddingTop;
+    for (NSView *child in [host subviews]) {
+        AKStyle *cs = [self ak_styleOf:child];
+        if (!cs) continue;
+
+        CGFloat w, h;
+        if ([child isKindOfClass:NSBox.class]) {
+            w = cs.hasWidth ? cs.width : MAX(0, contentW - cs.marginLeft - cs.marginRight);
+            [child setFrameSize:NSMakeSize(w, 0)];
+            NSView *chost = [self ak_contentHost:child];
+            CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
+            h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
+            h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+            [child setFrameSize:NSMakeSize(w, h)];
+        } else {
+            if ([child isKindOfClass:NSControl.class]) {
+                [(NSControl *)child sizeToFit];
+            }
+            NSSize fit = child.frame.size;
+            // Labels are block-level: start at the container's available
+            // width (minus margins) so the WidthSizable mask can then shrink
+            // or grow them purely via autoresizing — no re-layout needed.
+            BOOL isLabel = [child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable];
+            if (cs.hasWidth) w = cs.width;
+            else if (isLabel) w = MAX(10, contentW - cs.marginLeft - cs.marginRight);
+            else w = cs.positionAbsolute ? fit.width : MIN(fit.width, MAX(10, contentW - cs.marginLeft - cs.marginRight));
+            if (cs.hasHeight) h = cs.height;
+            else h = MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+            if (isLabel && !cs.hasHeight) {
+                // Wrapped height: let the cell measure itself at the target width.
+                NSSize need = [((NSTextField *)child).cell
+                               cellSizeForBounds:NSMakeRect(0, 0, w, CGFLOAT_MAX)];
+                if (need.height > h) h = need.height;
+            }
+            if ([child isKindOfClass:NSImageView.class]) {
+                if (!cs.hasWidth && !cs.hasHeight) {
+                    NSImage *img = [(NSImageView *)child image];
+                    if (img && img.size.width > 0) { w = img.size.width; h = img.size.height; }
+                }
+                if (w <= 0 || h <= 0) { w = 100; h = 100; }
+            }
+            [child setFrameSize:NSMakeSize(w, h)];
+        }
+
+        if (cs.positionAbsolute && (cs.hasTop || cs.hasLeft)) {
+            [child setFrameOrigin:NSMakePoint(cs.hasLeft ? cs.left : x0, cs.hasTop ? cs.top : y)];
+        } else {
+            [child setFrameOrigin:NSMakePoint(x0 + cs.marginLeft, y + cs.marginTop)];
+            y += cs.marginTop + h + cs.marginBottom;
+        }
+        // Autoresizing: an element may only stretch if it has no explicit
+        // width AND no ancestor that fixes the available width. Fixed-size
+        // elements (buttons, images, explicit CSS width, or anything inside a
+        // fixed-width container) stay put and remain pinned top-left in the
+        // flipped coordinate space (flexible bottom margin).
+        //
+        // The mask is recorded, not applied: NSBox resizes its contentView
+        // once the box reaches its final size, and autoresizing is
+        // delta-based, so a mask active at that moment would be stretched by
+        // the delta. Apply everything in one pass after layout (see
+        // parserDidEndDocument:).
+        BOOL childFixed = fixed || cs.hasWidth;
+        NSUInteger mask;
+        if ([child isKindOfClass:NSButton.class] || [child isKindOfClass:NSImageView.class] || childFixed) {
+            mask = NSViewMaxXMargin | NSViewMaxYMargin;
+        } else {
+            mask = NSViewWidthSizable | NSViewMaxYMargin;
+        }
+        objc_setAssociatedObject(child, kAKPendingMaskKey, @(mask), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self.pendingMaskViews addObject:child];
+    }
+    return y;
+}
+
+#pragma mark - Autoresizing (applied once, after the tree is final-sized)
+
+- (void)ak_applyPendingMasks {
+    for (NSView *v in self.pendingMaskViews) {
+        NSNumber *mask = (NSNumber *)objc_getAssociatedObject(v, kAKPendingMaskKey);
+        if (mask) [v setAutoresizingMask:mask.unsignedIntegerValue];
+    }
+}
+
+@end
