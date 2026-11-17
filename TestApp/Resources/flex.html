@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { font-family: -apple-system, sans-serif; margin: 0; background: #f8fafc; min-width: 480px; min-height: 400px; }
+
+  .toolbar {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: #1e293b;
+  }
+  .toolbar .brand { color: #ffffff; font-size: 15px; font-weight: 600; }
+  .toolbar button { background: #334155; color: #ffffff; border: none; border-radius: 6px; padding: 6px 12px; font-size: 13px; }
+
+  .card {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin: 16px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+  }
+  .card .big { font-size: 34px; font-weight: 700; color: #4f46e5; }
+  .card .desc { font-size: 13px; color: #475569; }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 16px;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+  }
+  .list .title { font-size: 14px; font-weight: 600; color: #1e293b; }
+  .list .item { background: #eef2ff; color: #4f46e5; border-radius: 6px; padding: 6px 14px; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <span class="brand">Kitty Console</span>
+    <button>Docs</button>
+    <button>Settings</button>
+    <button>Sign out</button>
+  </div>
+
+  <div class="card">
+    <span class="big">42</span>
+    <span class="desc">builds shipped this sprint — the card content is centered as a row</span>
+  </div>
+
+  <div class="list">
+    <span class="title">Centered column</span>
+    <button class="item">First item</button>
+    <button class="item">Second item</button>
+    <button class="item">Third item</button>
+  </div>
+</body>
+</html>

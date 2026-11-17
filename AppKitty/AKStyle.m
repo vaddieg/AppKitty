@@ -136,6 +136,11 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     if (o.hasHeight) { _hasHeight = YES; _height = o.height; }
     if (o.hasMinWidth) { _hasMinWidth = YES; _minWidth = o.minWidth; }
     if (o.hasMinHeight) { _hasMinHeight = YES; _minHeight = o.minHeight; }
+    if (o.isFlex) _isFlex = YES;
+    if (o.flexDirectionColumn) _flexDirectionColumn = YES;
+    if (o.hasJustifyContent) { _hasJustifyContent = YES; _justifyContent = o.justifyContent; }
+    if (o.hasAlignItems) { _hasAlignItems = YES; _alignItems = o.alignItems; }
+    if (o.gap > 0) _gap = o.gap;
     // Copy only values that were actually set — an inline-style object with
     // no padding/margin declarations must not zero out stylesheet values.
     if (o.paddingTop > 0) _paddingTop = o.paddingTop;
@@ -235,6 +240,24 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
         if (AKLength(value, &len) && len > 0) { _hasMinWidth = YES; _minWidth = len; }
     } else if ([prop isEqualToString:@"min-height"]) {
         if (AKLength(value, &len) && len > 0) { _hasMinHeight = YES; _minHeight = len; }
+    } else if ([prop isEqualToString:@"display"]) {
+        if ([value isEqualToString:@"flex"]) _isFlex = YES;
+    } else if ([prop isEqualToString:@"flex-direction"]) {
+        if ([value hasPrefix:@"column"]) _flexDirectionColumn = YES;
+    } else if ([prop isEqualToString:@"justify-content"]) {
+        if ([value isEqualToString:@"center"]) { _justifyContent = AKJustifyCenter; _hasJustifyContent = YES; }
+        else if ([value isEqualToString:@"flex-end"]) { _justifyContent = AKJustifyFlexEnd; _hasJustifyContent = YES; }
+        else if ([value isEqualToString:@"space-between"]) { _justifyContent = AKJustifySpaceBetween; _hasJustifyContent = YES; }
+        else if ([value isEqualToString:@"flex-start"]) { _justifyContent = AKJustifyFlexStart; _hasJustifyContent = YES; }
+    } else if ([prop isEqualToString:@"align-items"]) {
+        if ([value isEqualToString:@"center"]) { _alignItems = AKAlignCenter; _hasAlignItems = YES; }
+        else if ([value isEqualToString:@"flex-end"]) { _alignItems = AKAlignFlexEnd; _hasAlignItems = YES; }
+        else if ([value isEqualToString:@"flex-start"]) { _alignItems = AKAlignFlexStart; _hasAlignItems = YES; }
+    } else if ([prop isEqualToString:@"gap"]) {
+        // "gap: 8px" or "gap: 8px 16px" — take the first length.
+        NSString *first = AKTrim([[value componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
+                                  firstObject] ?: @"");
+        if (AKLength(first, &len) && len > 0) _gap = len;
     } else if ([prop isEqualToString:@"margin"]) {
         AKShorthand(value, &_marginTop, &_marginRight, &_marginBottom, &_marginLeft);
     } else if ([prop isEqualToString:@"margin-top"]) {

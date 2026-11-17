@@ -3,6 +3,22 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /// A parsed subset of CSS declarations applicable to an NSView.
+/// justify-content values supported by the flex layout.
+typedef NS_ENUM(NSInteger, AKJustifyContent) {
+    AKJustifyFlexStart = 0,
+    AKJustifyCenter,
+    AKJustifyFlexEnd,
+    AKJustifySpaceBetween,
+};
+
+/// align-items values supported by the flex layout (stretch is the implicit
+/// default for items that would otherwise fill the cross axis).
+typedef NS_ENUM(NSInteger, AKAlignItems) {
+    AKAlignFlexStart = 0,
+    AKAlignCenter,
+    AKAlignFlexEnd,
+};
+
 @interface AKStyle : NSObject <NSCopying>
 
 // Box
@@ -45,6 +61,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) CGFloat marginRight;
 @property (nonatomic, assign) CGFloat marginBottom;
 @property (nonatomic, assign) CGFloat marginLeft;
+
+// Flexbox (display: flex)
+@property (nonatomic, assign) BOOL isFlex;
+@property (nonatomic, assign) BOOL flexDirectionColumn;  // NO = row (CSS default)
+@property (nonatomic, assign) BOOL hasJustifyContent;
+@property (nonatomic, assign) AKJustifyContent justifyContent;
+@property (nonatomic, assign) BOOL hasAlignItems;
+@property (nonatomic, assign) AKAlignItems alignItems;
+@property (nonatomic, assign) CGFloat gap;  // spacing between flex items
 
 // Positioning
 @property (nonatomic, assign) BOOL positionAbsolute;

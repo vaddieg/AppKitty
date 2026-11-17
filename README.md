@@ -26,6 +26,12 @@ HTML documents into native `NSView`/`NSControl` hierarchies.
     - `border-radius` → rounded corners on the container + its content view
     - `body { min-width / min-height }` → exposed as `ak_minimumContentSize`
       for apps to adopt as `window.contentMinSize`
+    - **Flexbox**: `display:flex` with `flex-direction` (row/column),
+      `justify-content` (flex-start/center/flex-end/space-between),
+      `align-items` (flex-start/center/flex-end) and `gap`. A flex-row that
+      overflows shrinks its widest wrappable label, which reflows to the
+      measured wrapped height (mirroring how a browser reflows text in a flex
+      row).
   - `NSViewController+AppKitty.{h,m}` — category with
     `initWithHTMLFile:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`
     and a `view` override so `vc.view` serves the HTML-built hierarchy
@@ -59,8 +65,12 @@ and checkbox state; **Close** closes the window via `closeWindow:`.
   `width` is set).
 - Gradients are drawn with `CAGradientLayer` (linear + radial). `border-radius`
   rounds both the `NSBox` and its content view so the fill/border/gradient clip.
-- Layout is a simple vertical flow (top-left origin via a flipped container)
-  plus absolute positioning via `position:absolute; left/top`.
+- Layout: default is a simple vertical flow (top-left origin via a flipped
+  container) plus absolute positioning via `position:absolute; left/top`.
+  `display:flex` opts into the flexbox engine (row/column, justify-content,
+  align-items, gap).
+- `flex-wrap`, `flex-grow`/`flex-shrink` factors, `flex-basis` and the
+  `*-reverse` directions are not implemented.
 - HTML must be well-formed (XML-compatible); `<style>` blocks are collected and
   applied to following elements.
 - `elementById` is stored on the owner via `objc_setAssociatedObject`, so no

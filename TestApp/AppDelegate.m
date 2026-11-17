@@ -5,7 +5,7 @@
 @implementation AppDelegate
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
-    TestViewController *vc = [[TestViewController alloc] initWithHTML:@"web"];
+    TestViewController *vc = [[TestViewController alloc] initWithHTML:@"flex"];
     if (!vc.view) {
         NSLog(@"AppKitty Test: failed to build view from HTML");
         [NSApp terminate:nil];

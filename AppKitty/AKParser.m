@@ -703,7 +703,281 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
     return top + maxH;
 }
 
+/// Shrink-to-fit width of a flex-row item (boxes: widest child + padding).
+- (CGFloat)ak_naturalWidth:(NSView *)child cs:(AKStyle *)cs {
+    if ([child isKindOfClass:NSBox.class]) {
+        NSView *chost = [self ak_contentHost:child];
+        CGFloat maxChild = 0;
+        for (NSView *c in [chost subviews]) {
+            AKStyle *ccs = [self ak_styleOf:c];
+            if (ccs) maxChild = MAX(maxChild, [self ak_naturalWidth:c cs:ccs]);
+        }
+        return maxChild + cs.paddingLeft + cs.paddingRight + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+    }
+    if ([child isKindOfClass:NSControl.class]) [(NSControl *)child sizeToFit];
+    if (cs.hasWidth) return cs.width;
+    if ([child isKindOfClass:NSImageView.class]) {
+        NSImage *img = [(NSImageView *)child image];
+        if (img && img.size.width > 0) return img.size.width;
+    }
+    return MAX(10, child.frame.size.width);
+}
+
+/// Shared sizing for vertical / flex-column items (NSBox recurses).
+- (NSSize)ak_measureVerticalChild:(NSView *)child cs:(AKStyle *)cs contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    if ([child isKindOfClass:NSBox.class]) {
+        CGFloat w = cs.hasWidth ? cs.width : MAX(0, contentW - cs.marginLeft - cs.marginRight);
+        [child setFrameSize:NSMakeSize(w, 0)];
+        NSView *chost = [self ak_contentHost:child];
+        CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
+        CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
+        h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        [child setFrameSize:NSMakeSize(w, h)];
+        return NSMakeSize(w, h);
+    }
+    if ([child isKindOfClass:NSControl.class]) {
+        [(NSControl *)child sizeToFit];
+    }
+    NSSize fit = child.frame.size;
+    // Labels are block-level: start at the container's available
+    // width (minus margins) so the WidthSizable mask can then shrink
+    // or grow them purely via autoresizing — no re-layout needed.
+    BOOL isLabel = [child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable];
+    CGFloat w;
+    if (cs.hasWidth) w = cs.width;
+    else if (isLabel) w = MAX(10, contentW - cs.marginLeft - cs.marginRight);
+    else w = cs.positionAbsolute ? fit.width : MIN(fit.width, MAX(10, contentW - cs.marginLeft - cs.marginRight));
+    CGFloat h;
+    if (cs.hasHeight) h = cs.height;
+    else h = MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+    if (isLabel && !cs.hasHeight) {
+        // Wrapped height: let the cell measure itself at the target width.
+        NSSize need = [((NSTextField *)child).cell
+                       cellSizeForBounds:NSMakeRect(0, 0, w, CGFLOAT_MAX)];
+        if (need.height > h) h = need.height;
+    }
+    if ([child isKindOfClass:NSImageView.class]) {
+        if (!cs.hasWidth && !cs.hasHeight) {
+            NSImage *img = [(NSImageView *)child image];
+            if (img && img.size.width > 0) { w = img.size.width; h = img.size.height; }
+        }
+        if (w <= 0 || h <= 0) { w = 100; h = 100; }
+    }
+    [child setFrameSize:NSMakeSize(w, h)];
+    return NSMakeSize(w, h);
+}
+
+/// Sizing for flex-row items: natural (shrink-to-fit) width, no wrapping.
+- (NSSize)ak_measureRowItem:(NSView *)child cs:(AKStyle *)cs contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    if ([child isKindOfClass:NSBox.class]) {
+        CGFloat w = cs.hasWidth ? cs.width : [self ak_naturalWidth:child cs:cs];
+        w = MIN(w, MAX(10, contentW - cs.marginLeft - cs.marginRight));
+        [child setFrameSize:NSMakeSize(w, 0)];
+        NSView *chost = [self ak_contentHost:child];
+        CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
+        CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
+        h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        [child setFrameSize:NSMakeSize(w, h)];
+        return NSMakeSize(w, h);
+    }
+    if ([child isKindOfClass:NSControl.class]) {
+        [(NSControl *)child sizeToFit];
+    }
+    NSSize fit = child.frame.size;
+    CGFloat w = cs.hasWidth ? cs.width : fit.width;
+    CGFloat h = cs.hasHeight ? cs.height
+                             : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+    if ([child isKindOfClass:NSImageView.class]) {
+        if (!cs.hasWidth && !cs.hasHeight) {
+            NSImage *img = [(NSImageView *)child image];
+            if (img && img.size.width > 0) { w = img.size.width; h = img.size.height; }
+        }
+        if (w <= 0 || h <= 0) { w = 100; h = 100; }
+    }
+    [child setFrameSize:NSMakeSize(w, h)];
+    return NSMakeSize(w, h);
+}
+
+#pragma mark - Flexbox (display: flex)
+//
+// Supported subset: flex-direction row|column, justify-content
+// flex-start|center|flex-end|space-between, align-items
+// flex-start|center|flex-end (stretch is the implicit default), gap.
+// When a row is wider than its container, the widest label shrinks and
+// wraps (a flex-shrink approximation). Not supported: flex-grow,
+// reverse directions, flex-basis, multi-item wrap.
+
+- (CGFloat)ak_layoutFlexRow:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    // Pass 1: measure every item.
+    NSMutableArray *sizes = [NSMutableArray array];
+    CGFloat itemsW = 0, maxH = 0;
+    NSUInteger n = 0;
+    for (NSView *child in [host subviews]) {
+        AKStyle *cs = [self ak_styleOf:child];
+        if (!cs) { [sizes addObject:[NSNull null]]; continue; }
+        NSSize sz = [self ak_measureRowItem:child cs:cs contentWidth:contentW fixedAncestor:fixed];
+        [sizes addObject:[NSValue valueWithSize:sz]];
+        itemsW += sz.width;
+        maxH = MAX(maxH, sz.height);
+        n++;
+    }
+    if (n == 0) return s.paddingTop + s.paddingBottom;
+
+    CGFloat gap = s.gap > 0 ? s.gap : 8.0;
+    CGFloat avail = MAX(0, contentW - s.paddingLeft - s.paddingRight);
+    CGFloat totalW = itemsW + gap * (n - 1);
+
+    // Flex-shrink approximation: if the row is wider than the available
+    // width, shrink the widest wrappable label so it fits (it wraps).
+    if (totalW > avail) {
+        NSArray *subs = [host subviews];
+        // Shrink the WIDEST wrappable label (flexbox shrinks items, and the
+        // text item is usually the long one — not the first label).
+        NSUInteger victim = NSNotFound;
+        CGFloat victimW = 0;
+        for (NSUInteger k = 0; k < sizes.count; k++) {
+            AKStyle *cs = [self ak_styleOf:subs[k]];
+            if (!cs || cs.hasWidth) continue;
+            if (![subs[k] isKindOfClass:NSTextField.class]) continue;
+            if ([(NSTextField *)subs[k] isEditable]) continue;
+            CGFloat w = [(NSValue *)sizes[k] sizeValue].width;
+            if (victim == NSNotFound || w > victimW) { victim = k; victimW = w; }
+        }
+        if (victim != NSNotFound) {
+            NSView *child = subs[victim];
+            AKStyle *cs = [self ak_styleOf:child];
+            NSSize old = [(NSValue *)sizes[victim] sizeValue];
+            CGFloat newW = MAX(24, old.width - (totalW - avail));
+            NSSize need = [((NSTextField *)child).cell
+                           cellSizeForBounds:NSMakeRect(0, 0, newW, CGFLOAT_MAX)];
+            CGFloat newH = MAX(need.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+            [(NSTextField *)child setFrameSize:NSMakeSize(newW, newH)];
+            sizes[victim] = [NSValue valueWithSize:NSMakeSize(newW, newH)];
+            itemsW = itemsW - old.width + newW;
+            maxH = MAX(maxH, newH);
+            totalW = itemsW + gap * (n - 1);
+        }
+    }
+
+    // Main axis: starting x + spacing, per justify-content.
+    CGFloat x0 = s.paddingLeft, between = gap;
+    switch (s.justifyContent) {
+        case AKJustifyFlexStart:  x0 = s.paddingLeft; break;
+        case AKJustifyCenter:     x0 = s.paddingLeft + MAX(0, (contentW - totalW) * 0.5); break;
+        case AKJustifyFlexEnd:    x0 = s.paddingLeft + MAX(0, contentW - totalW); break;
+        case AKJustifySpaceBetween:
+            x0 = s.paddingLeft;
+            if (n > 1) between = MAX(0, (contentW - itemsW) / (n - 1));
+            break;
+    }
+
+    // Cross axis: vertical alignment of each item within the tallest row.
+    AKAlignItems align = s.hasAlignItems ? s.alignItems : AKAlignFlexStart;
+    CGFloat x = x0;
+    NSUInteger i = 0;
+    for (NSView *child in [host subviews]) {
+        id entry = sizes[i++];
+        if (entry == [NSNull null]) continue;
+        NSSize sz = [(NSValue *)entry sizeValue];
+        CGFloat dy;
+        switch (align) {
+            case AKAlignFlexStart: dy = 0; break;
+            case AKAlignCenter:    dy = (maxH - sz.height) * 0.5; break;
+            case AKAlignFlexEnd:   dy = maxH - sz.height; break;
+        }
+        [child setFrameOrigin:NSMakePoint(x, s.paddingTop + dy)];
+        // Fixed size, pinned top-left; recorded and applied in the final pass.
+        objc_setAssociatedObject(child, kAKPendingMaskKey,
+                                 @(NSViewMaxXMargin | NSViewMaxYMargin),
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self.pendingMaskViews addObject:child];
+        x += sz.width + between;
+    }
+    return s.paddingTop + maxH + s.paddingBottom;
+}
+
+- (CGFloat)ak_layoutFlexColumn:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    AKAlignItems align = s.hasAlignItems ? s.alignItems : AKAlignFlexStart;
+
+    // Pass 1: size every item. Blocks (boxes, and labels when align is the
+    // default stretch) fill the width; labels under center/flex-end shrink
+    // to their natural width so they can be aligned on the cross axis.
+    NSMutableArray *sizes = [NSMutableArray array];
+    NSMutableArray *natural = [NSMutableArray array]; // BOOL per child
+    CGFloat totalH = 0;
+    NSUInteger n = 0;
+    for (NSView *child in [host subviews]) {
+        AKStyle *cs = [self ak_styleOf:child];
+        if (!cs) { [sizes addObject:[NSNull null]]; [natural addObject:@(NO)]; continue; }
+        BOOL label = [child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable];
+        BOOL shrink = label && (align == AKAlignCenter || align == AKAlignFlexEnd);
+        NSSize sz = shrink
+            ? [self ak_measureRowItem:child cs:cs contentWidth:contentW fixedAncestor:fixed]
+            : [self ak_measureVerticalChild:child cs:cs contentWidth:contentW fixedAncestor:fixed];
+        [sizes addObject:[NSValue valueWithSize:sz]];
+        [natural addObject:@(shrink)];
+        totalH += sz.height;
+        n++;
+    }
+    if (n == 0) return s.paddingTop + s.paddingBottom;
+
+    CGFloat gap = s.gap;  // flex: no implicit gap (CSS gap: 0)
+    CGFloat contentH = totalH + gap * (n - 1);
+
+    // Main axis: vertical start + spacing per justify-content. Free space
+    // only exists when the container declares an explicit height.
+    CGFloat y0 = s.paddingTop, between = gap;
+    if (s.hasHeight) {
+        CGFloat availH = s.height - s.paddingTop - s.paddingBottom;
+        switch (s.justifyContent) {
+            case AKJustifyFlexStart:  y0 = s.paddingTop; break;
+            case AKJustifyCenter:     y0 = s.paddingTop + MAX(0, (availH - contentH) * 0.5); break;
+            case AKJustifyFlexEnd:    y0 = s.paddingTop + MAX(0, availH - contentH); break;
+            case AKJustifySpaceBetween:
+                y0 = s.paddingTop;
+                if (n > 1) between = MAX(0, (availH - totalH) / (n - 1));
+                break;
+        }
+    }
+
+    // Cross axis: block-level items stretch (default); natural-width items
+    // honor align-items.
+    CGFloat y = y0;
+    NSUInteger i = 0;
+    for (NSView *child in [host subviews]) {
+        id entry = sizes[i];
+        BOOL isNatural = [natural[i] boolValue];
+        i++;
+        if (entry == [NSNull null]) continue;
+        NSSize sz = [(NSValue *)entry sizeValue];
+        AKStyle *cs = [self ak_styleOf:child];
+        BOOL block = [child isKindOfClass:NSBox.class] ||
+                     ([child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable] && !isNatural);
+        CGFloat x;
+        if (block || align == AKAlignFlexStart) {
+            x = s.paddingLeft + (cs.marginLeft > 0 ? cs.marginLeft : 0);
+        } else if (align == AKAlignCenter) {
+            x = s.paddingLeft + MAX(0, (contentW - sz.width) * 0.5);
+        } else {
+            x = s.paddingLeft + MAX(0, contentW - sz.width);
+        }
+        [child setFrameOrigin:NSMakePoint(x, y + (cs.marginTop > 0 ? cs.marginTop : 0))];
+        // Blocks stretch horizontally; natural-width items stay pinned.
+        NSUInteger mask = block ? (NSViewWidthSizable | NSViewMaxYMargin)
+                               : (NSViewMaxXMargin | NSViewMaxYMargin);
+        objc_setAssociatedObject(child, kAKPendingMaskKey, @(mask), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [self.pendingMaskViews addObject:child];
+        y += sz.height + (cs.marginBottom > 0 ? cs.marginBottom : 0) + between;
+    }
+    return y;
+}
+
 - (CGFloat)ak_layoutHost:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    if (s.isFlex) {
+        return s.flexDirectionColumn
+            ? [self ak_layoutFlexColumn:host style:s contentWidth:contentW fixedAncestor:fixed]
+            : [self ak_layoutFlexRow:host style:s contentWidth:contentW fixedAncestor:fixed];
+    }
     if (![self ak_hostFlowsVertically:host]) {
         return [self ak_layoutInlineHost:host style:s];
     }
@@ -714,44 +988,8 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
         AKStyle *cs = [self ak_styleOf:child];
         if (!cs) continue;
 
-        CGFloat w, h;
-        if ([child isKindOfClass:NSBox.class]) {
-            w = cs.hasWidth ? cs.width : MAX(0, contentW - cs.marginLeft - cs.marginRight);
-            [child setFrameSize:NSMakeSize(w, 0)];
-            NSView *chost = [self ak_contentHost:child];
-            CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
-            h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
-            h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
-            [child setFrameSize:NSMakeSize(w, h)];
-        } else {
-            if ([child isKindOfClass:NSControl.class]) {
-                [(NSControl *)child sizeToFit];
-            }
-            NSSize fit = child.frame.size;
-            // Labels are block-level: start at the container's available
-            // width (minus margins) so the WidthSizable mask can then shrink
-            // or grow them purely via autoresizing — no re-layout needed.
-            BOOL isLabel = [child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable];
-            if (cs.hasWidth) w = cs.width;
-            else if (isLabel) w = MAX(10, contentW - cs.marginLeft - cs.marginRight);
-            else w = cs.positionAbsolute ? fit.width : MIN(fit.width, MAX(10, contentW - cs.marginLeft - cs.marginRight));
-            if (cs.hasHeight) h = cs.height;
-            else h = MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
-            if (isLabel && !cs.hasHeight) {
-                // Wrapped height: let the cell measure itself at the target width.
-                NSSize need = [((NSTextField *)child).cell
-                               cellSizeForBounds:NSMakeRect(0, 0, w, CGFLOAT_MAX)];
-                if (need.height > h) h = need.height;
-            }
-            if ([child isKindOfClass:NSImageView.class]) {
-                if (!cs.hasWidth && !cs.hasHeight) {
-                    NSImage *img = [(NSImageView *)child image];
-                    if (img && img.size.width > 0) { w = img.size.width; h = img.size.height; }
-                }
-                if (w <= 0 || h <= 0) { w = 100; h = 100; }
-            }
-            [child setFrameSize:NSMakeSize(w, h)];
-        }
+        NSSize sz = [self ak_measureVerticalChild:child cs:cs contentWidth:contentW fixedAncestor:fixed];
+        CGFloat w = sz.width, h = sz.height;
 
         if (cs.positionAbsolute && (cs.hasTop || cs.hasLeft)) {
             [child setFrameOrigin:NSMakePoint(cs.hasLeft ? cs.left : x0, cs.hasTop ? cs.top : y)];
