@@ -54,7 +54,10 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - binds `data-action="selector:"` to the owner as target/action
       (fires on click for buttons, and when editing ends for `<input type=text>`)
     - `background: linear-gradient(...)` / `radial-gradient(...)` → `CAGradientLayer`
-    - `border-radius` → rounded corners on the container + its content view
+    - `border` + `border-radius` → drawn on the container's `CALayer`
+      (`borderWidth`/`borderColor`/`cornerRadius`), so the border follows the
+      rounded corners; the `NSBox` cell only supplies the solid fill, clipped by
+      `masksToBounds`
     - `body { min-width / min-height }` → exposed as `ak_minimumContentSize`
       for apps to adopt as `window.contentMinSize`
     - **Flexbox**: `display:flex` with `flex-direction` (row/column),
@@ -94,8 +97,10 @@ and checkbox state; **Close** closes the window via `closeWindow:`.
   in the HTML and adopt it via `window.contentMinSize = vc.ak_minimumContentSize;`
   (the parser also lays the document out at `min-width` when no explicit
   `width` is set).
-- Gradients are drawn with `CAGradientLayer` (linear + radial). `border-radius`
-  rounds both the `NSBox` and its content view so the fill/border/gradient clip.
+- Gradients are drawn with `CAGradientLayer` (linear + radial). Container
+  borders and rounded corners are drawn on the view's `CALayer` (a `CALayer`
+  border follows `cornerRadius`, unlike the `NSBox` cell's straight border);
+  the solid fill comes from the `NSBox` and is clipped by `masksToBounds`.
 - Layout: default is a simple vertical flow (top-left origin via a flipped
   container) plus absolute positioning via `position:absolute; left/top`.
   `display:flex` opts into the flexbox engine (row/column, justify-content,

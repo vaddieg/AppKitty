@@ -490,9 +490,27 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
 - (void)ak_applyStyle:(AKStyle *)s toView:(NSView *)v {
     if ([v isKindOfClass:NSBox.class]) {
         NSBox *box = (NSBox *)v;
-        box.borderColor = s.borderColor;
-        box.borderWidth = s.borderWidth;
+        // The border and the rounded corners are drawn by the box's layer,
+        // because a CALayer border follows `cornerRadius` whereas the NSBox
+        // cell's border is a straight rectangle that leaves artifacts at the
+        // corners. The cell only supplies the (solid) fill, which
+        // `masksToBounds` clips to the rounded rect.
+        box.borderType = NSNoBorder;
+        box.borderWidth = 0;
+        box.borderColor = nil;
         box.fillColor = s.backgroundColor;
+
+        box.wantsLayer = YES;
+        if (box.layer) {
+            if (s.borderWidth > 0) {
+                struct CGColor *cg = s.borderColor ? [s.borderColor CGColor] : NULL;
+                box.layer.borderWidth = s.borderWidth;
+                box.layer.borderColor = cg;
+            } else {
+                box.layer.borderWidth = 0;
+                box.layer.borderColor = NULL;
+            }
+        }
     }
     if ([v isKindOfClass:NSTextField.class]) {
         NSTextField *tf = (NSTextField *)v;
