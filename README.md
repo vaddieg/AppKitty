@@ -3,6 +3,37 @@
 HTML + CSS instead of XIB — a Cocoa/AppKit extension that parses well-formed
 HTML documents into native `NSView`/`NSControl` hierarchies.
 
+## Progress
+
+A working pilot: the framework parses a document, builds the view tree, wires
+bindings, and the demo app renders it in a live `NSWindow` that resizes with
+no re-layout code.
+
+**Implemented**
+- View construction: `div`→`NSBox`, `label`/`span`/`p`→`NSTextField`,
+  `button`→`NSButton`, `input` (text/checkbox/radio), `img`, `h1`–`h6`.
+- CSS: colors, fonts, box model (padding/margin/border), `border-radius`,
+  `linear-gradient`/`radial-gradient`, text alignment; tag / `.class` / `#id`
+  and descendant selectors (`.nav button`); inline `style="…"` (wins).
+- Layout: default vertical flow + `position:absolute`; **flexbox**
+  (`display:flex`, `flex-direction`, `justify-content`, `align-items`, `gap`)
+  with flex-row text shrink/wrap on overflow.
+- Window fit: autoresizing masks only (no Auto Layout, no re-layout on
+  resize); `body { min-width/min-height }` → `ak_minimumContentSize`.
+- Bindings: `data-outlet` (KVC) and `data-action` (target/action; buttons on
+  click, `<input type=text>` on end-of-editing); `id` → `ak_elementById`.
+- Diagnostics: log unsupported elements and `data-action` selectors the owner
+  doesn't implement.
+
+**Verified** by rendering the demo against a Chrome headless screenshot and
+diffing layout (nav distribution, row alignment, text wrapping, centering).
+
+**Not yet implemented**
+- `flex-wrap`, per-item `flex-grow`/`flex-shrink` factors, `flex-basis`,
+  `row-reverse`/`column-reverse`.
+- Tables, forms beyond simple inputs, `:hover`/pseudo-states, external
+  `@import` stylesheets.
+
 ## Layout
 
 - `AppKitty/` — the framework (Objective-C, ARC)

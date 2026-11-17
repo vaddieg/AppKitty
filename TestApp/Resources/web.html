@@ -23,6 +23,12 @@
       .nav {
         background: linear-gradient(180deg, #334155, #1e293b);
         padding: 6px 16px;
+        /* Flexbox: spread the nav items across the bar, vertically centered */
+        display: flex;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
       }
       .nav button {
         background-color: #0f172a;
@@ -53,6 +59,11 @@
         border-radius: 8px;
         padding: 8px;
         margin: 8px 0;
+        /* Flexbox: lay the row's controls in a line, centered, with a gap */
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
       }
       .field {
         background-color: #cffafe;
