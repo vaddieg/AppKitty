@@ -13,7 +13,7 @@
     self.navHome.toolTip = @"Back to the front page";
     self.signUpBtn.bezelColor = [NSColor systemGreenColor];
 
-    [self.emailField setPlaceholderString:@"ada@lovelace.dev"];
+    self.emailField.placeholderString = @"ada@lovelace.dev";
     self.emailField.toolTip = @"Your e-mail, for the newsletter";
 
     NSLog(@"AppKitty Test: viewDidLoad — tweaked statusLabel/navHome/signUpBtn/emailField via bound outlets");

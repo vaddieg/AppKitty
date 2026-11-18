@@ -25,8 +25,8 @@
                                                  backing:NSBackingStoreBuffered
                                                    defer:NO];
     self.window.contentMinSize = minSize;
-    [self.window setTitle:@"AppKitty Pilot"];
-    [self.window setContentViewController:vc];
+    self.window.title = @"AppKitty Pilot";
+    self.window.contentViewController = vc;
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
 

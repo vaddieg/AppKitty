@@ -108,52 +108,52 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
 - (instancetype)init {
     self = [super init];
     if (self) {
-        _fontSize = 13.0;
-        _textAlign = NSTextAlignmentLeft;
+        self.fontSize = 13.0;
+        self.textAlign = NSTextAlignmentLeft;
     }
     return self;
 }
 
 - (void)ak_mergeFrom:(AKStyle *)o {
     if (!o) return;
-    if (o.backgroundColor) _backgroundColor = o.backgroundColor;
-    if (o.borderColor) _borderColor = o.borderColor;
-    if (o.borderWidth > 0) _borderWidth = o.borderWidth;
-    if (o.borderRadius > 0) _borderRadius = o.borderRadius;
+    if (o.backgroundColor) self.backgroundColor = o.backgroundColor;
+    if (o.borderColor) self.borderColor = o.borderColor;
+    if (o.borderWidth > 0) self.borderWidth = o.borderWidth;
+    if (o.borderRadius > 0) self.borderRadius = o.borderRadius;
     if (o.hasGradient) {
-        _hasGradient = YES;
-        _gradientIsRadial = o.gradientIsRadial;
-        _gradientAngle = o.gradientAngle;
-        _gradientColors = o.gradientColors;
+        self.hasGradient = YES;
+        self.gradientIsRadial = o.gradientIsRadial;
+        self.gradientAngle = o.gradientAngle;
+        self.gradientColors = o.gradientColors;
     }
-    if (o.textColor) _textColor = o.textColor;
-    if (o.hasFontSize) { _fontSize = o.fontSize; _hasFontSize = YES; }
-    if (o.fontFamily) _fontFamily = o.fontFamily;
-    if (o.bold) _bold = YES;
-    if (o.italic) _italic = YES;
-    _textAlign = o.textAlign;
-    if (o.hasWidth) { _hasWidth = YES; _width = o.width; }
-    if (o.hasHeight) { _hasHeight = YES; _height = o.height; }
-    if (o.hasMinWidth) { _hasMinWidth = YES; _minWidth = o.minWidth; }
-    if (o.hasMinHeight) { _hasMinHeight = YES; _minHeight = o.minHeight; }
-    if (o.isFlex) _isFlex = YES;
-    if (o.flexDirectionColumn) _flexDirectionColumn = YES;
-    if (o.hasJustifyContent) { _hasJustifyContent = YES; _justifyContent = o.justifyContent; }
-    if (o.hasAlignItems) { _hasAlignItems = YES; _alignItems = o.alignItems; }
-    if (o.gap > 0) _gap = o.gap;
+    if (o.textColor) self.textColor = o.textColor;
+    if (o.hasFontSize) { self.fontSize = o.fontSize; self.hasFontSize = YES; }
+    if (o.fontFamily) self.fontFamily = o.fontFamily;
+    if (o.bold) self.bold = YES;
+    if (o.italic) self.italic = YES;
+    self.textAlign = o.textAlign;
+    if (o.hasWidth) { self.hasWidth = YES; self.width = o.width; }
+    if (o.hasHeight) { self.hasHeight = YES; self.height = o.height; }
+    if (o.hasMinWidth) { self.hasMinWidth = YES; self.minWidth = o.minWidth; }
+    if (o.hasMinHeight) { self.hasMinHeight = YES; self.minHeight = o.minHeight; }
+    if (o.isFlex) self.isFlex = YES;
+    if (o.flexDirectionColumn) self.flexDirectionColumn = YES;
+    if (o.hasJustifyContent) { self.hasJustifyContent = YES; self.justifyContent = o.justifyContent; }
+    if (o.hasAlignItems) { self.hasAlignItems = YES; self.alignItems = o.alignItems; }
+    if (o.gap > 0) self.gap = o.gap;
     // Copy only values that were actually set — an inline-style object with
     // no padding/margin declarations must not zero out stylesheet values.
-    if (o.paddingTop > 0) _paddingTop = o.paddingTop;
-    if (o.paddingRight > 0) _paddingRight = o.paddingRight;
-    if (o.paddingBottom > 0) _paddingBottom = o.paddingBottom;
-    if (o.paddingLeft > 0) _paddingLeft = o.paddingLeft;
-    if (o.marginTop > 0) _marginTop = o.marginTop;
-    if (o.marginRight > 0) _marginRight = o.marginRight;
-    if (o.marginBottom > 0) _marginBottom = o.marginBottom;
-    if (o.marginLeft > 0) _marginLeft = o.marginLeft;
-    if (o.positionAbsolute) _positionAbsolute = YES;
-    if (o.hasTop) { _hasTop = YES; _top = o.top; }
-    if (o.hasLeft) { _hasLeft = YES; _left = o.left; }
+    if (o.paddingTop > 0) self.paddingTop = o.paddingTop;
+    if (o.paddingRight > 0) self.paddingRight = o.paddingRight;
+    if (o.paddingBottom > 0) self.paddingBottom = o.paddingBottom;
+    if (o.paddingLeft > 0) self.paddingLeft = o.paddingLeft;
+    if (o.marginTop > 0) self.marginTop = o.marginTop;
+    if (o.marginRight > 0) self.marginRight = o.marginRight;
+    if (o.marginBottom > 0) self.marginBottom = o.marginBottom;
+    if (o.marginLeft > 0) self.marginLeft = o.marginLeft;
+    if (o.positionAbsolute) self.positionAbsolute = YES;
+    if (o.hasTop) { self.hasTop = YES; self.top = o.top; }
+    if (o.hasLeft) { self.hasLeft = YES; self.left = o.left; }
 }
 
 - (NSFont *)ak_font {
@@ -191,15 +191,12 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
             first = NO;
             if ([p hasSuffix:@"deg"]) { angle = [p doubleValue]; continue; }
             if ([p hasPrefix:@"to "]) {
-                NSString *dir = AKTrim([p substringFromIndex:3]);
-                if ([dir isEqualToString:@"right"]) angle = 90;
-                else if ([dir isEqualToString:@"left"]) angle = 270;
-                else if ([dir isEqualToString:@"top"]) angle = 0;
-                else if ([dir isEqualToString:@"bottom"]) angle = 180;
-                else if ([dir isEqualToString:@"top right"]) angle = 45;
-                else if ([dir isEqualToString:@"top left"]) angle = 315;
-                else if ([dir isEqualToString:@"bottom right"]) angle = 135;
-                else if ([dir isEqualToString:@"bottom left"]) angle = 225;
+                // CSS "to <direction>" → gradient angle.
+                NSDictionary *dirs = @{ @"top": @0, @"top right": @45, @"right": @90,
+                                       @"bottom right": @135, @"bottom": @180,
+                                       @"bottom left": @225, @"left": @270, @"top left": @315 };
+                NSNumber *a = dirs[AKTrim([p substringFromIndex:3])];
+                if (a) angle = a.doubleValue;
                 continue;
             }
         }
@@ -215,7 +212,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
 }
 
 + (AKStyle *)ak_styleFromInlineCSS:(NSString *)css {
-    AKStyle *s = [[AKStyle alloc] init];
+    AKStyle *s = [AKStyle new];
     if (css) {
         for (NSString *decl in [css componentsSeparatedByString:@";"]) {
             [s ak_applyDeclaration:decl];
@@ -224,114 +221,122 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     return s;
 }
 
+typedef void (^AKDeclHandler)(AKStyle *s, NSString *value, CGFloat len, BOOL hasLen);
+
+// CSS property → handler. Each handler receives the raw value plus the
+// parsed first length (hasLen == NO when the value is not a length).
+static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
+    static NSDictionary *handlers = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        AKDeclHandler textColor = ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+            NSColor *c = AKColorFromString(v);
+            if (c) s.textColor = c;
+        };
+        AKDeclHandler background = ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+            if ([v rangeOfString:@"-gradient("].location != NSNotFound) {
+                [AKStyle ak_parseGradient:v into:s];
+            } else {
+                NSColor *c = AKColorFromString(v);
+                if (c) s.backgroundColor = c;
+            }
+        };
+        AKDeclHandler border = ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+            // e.g. "1px solid #cccccc"
+            for (NSString *raw in [v componentsSeparatedByString:@" "]) {
+                NSString *t = AKTrim(raw);
+                if (t.length == 0) continue;
+                CGFloat b = 0;
+                if (AKLength(t, &b)) s.borderWidth = b;
+                else { NSColor *c = AKColorFromString(t); if (c) s.borderColor = c; }
+            }
+            if (s.borderWidth > 0 && !s.borderColor) s.borderColor = [NSColor colorWithWhite:0.5 alpha:1.0];
+        };
+
+        handlers = @{
+            @"width":          ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) { s.hasWidth = YES; s.width = len; } },
+            @"height":         ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) { s.hasHeight = YES; s.height = len; } },
+            @"min-width":      ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) { s.hasMinWidth = YES; s.minWidth = len; } },
+            @"min-height":     ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) { s.hasMinHeight = YES; s.minHeight = len; } },
+            @"display":        ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v isEqualToString:@"flex"]) s.isFlex = YES; },
+            @"flex-direction": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v hasPrefix:@"column"]) s.flexDirectionColumn = YES; },
+            @"justify-content":^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                // List order matches the AKJustifyContent enum order.
+                NSUInteger i = [@[@"flex-start", @"center", @"flex-end", @"space-between"] indexOfObject:v];
+                if (i != NSNotFound) { s.justifyContent = (AKJustifyContent)i; s.hasJustifyContent = YES; }
+            },
+            @"align-items":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                NSUInteger i = [@[@"flex-start", @"center", @"flex-end"] indexOfObject:v];
+                if (i != NSNotFound) { s.alignItems = (AKAlignItems)i; s.hasAlignItems = YES; }
+            },
+            @"gap":            ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                // "8px" or "8px 16px" — take the first length.
+                NSString *first = AKTrim([v componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject ?: @"");
+                if (AKLength(first, &len) && len > 0) s.gap = len;
+            },
+            @"margin":         ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                CGFloat a = 0, b = 0, c = 0, d = 0;
+                AKShorthand(v, &a, &b, &c, &d);
+                s.marginTop = a; s.marginRight = b; s.marginBottom = c; s.marginLeft = d;
+            },
+            @"margin-top":     ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.marginTop = len; },
+            @"margin-right":   ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.marginRight = len; },
+            @"margin-bottom":  ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.marginBottom = len; },
+            @"margin-left":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.marginLeft = len; },
+            @"padding":        ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                CGFloat a = 0, b = 0, c = 0, d = 0;
+                AKShorthand(v, &a, &b, &c, &d);
+                s.paddingTop = a; s.paddingRight = b; s.paddingBottom = c; s.paddingLeft = d;
+            },
+            @"padding-top":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.paddingTop = len; },
+            @"padding-right":  ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.paddingRight = len; },
+            @"padding-bottom": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.paddingBottom = len; },
+            @"padding-left":   ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) s.paddingLeft = len; },
+            @"color":          textColor,
+            @"text-color":     textColor,
+            @"background":     background,
+            @"background-color": background,
+            @"background-image": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { [AKStyle ak_parseGradient:v into:s]; },
+            @"border-radius":  ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) s.borderRadius = len; },
+            @"border":         border,
+            @"border-width":   ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                if (hasLen) { s.borderWidth = len; if (!s.borderColor) s.borderColor = [NSColor colorWithWhite:0.5 alpha:1.0]; }
+            },
+            @"border-color":   ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                NSColor *c = AKColorFromString(v);
+                if (c) s.borderColor = c;
+            },
+            @"font-size":      ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) { s.fontSize = len; s.hasFontSize = YES; } },
+            @"font-style":     ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v hasPrefix:@"italic"] || [v hasPrefix:@"oblique"]) s.italic = YES; },
+            @"font-family":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { s.fontFamily = AKTrim([v stringByReplacingOccurrencesOfString:@"\"" withString:@""]); },
+            @"font-weight":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                // "bold", "bolder", or a numeric weight >= 600.
+                if (v.length > 0 && ([v hasPrefix:@"bold"] || ([v characterAtIndex:0] >= '6' && [v characterAtIndex:0] <= '9'))) s.bold = YES;
+            },
+            @"text-align":     ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                NSDictionary *aligns = @{ @"center": @(NSTextAlignmentCenter), @"right": @(NSTextAlignmentRight) };
+                NSNumber *a = aligns[v];
+                s.textAlign = a ? (NSTextAlignment)a.integerValue : NSTextAlignmentLeft;
+            },
+            @"position":       ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { s.positionAbsolute = [v isEqualToString:@"absolute"]; },
+            @"top":            ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) { s.hasTop = YES; s.top = len; } },
+            @"left":           ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) { s.hasLeft = YES; s.left = len; } },
+        };
+    });
+    return handlers;
+}
+
 - (void)ak_applyDeclaration:(NSString *)decl {
-    NSUInteger colon = [decl rangeOfString:@":"].location;
-    if (colon == NSNotFound) return;
-    NSString *prop = AKTrim([decl substringToIndex:colon]).lowercaseString;
-    NSString *value = AKTrim([decl substringFromIndex:colon + 1]);
+    NSRange colon = [decl rangeOfString:@":"];
+    if (colon.location == NSNotFound) return;
+    NSString *prop = AKTrim([decl substringToIndex:colon.location]).lowercaseString;
+    NSString *value = AKTrim([decl substringFromIndex:colon.location + 1]);
     if (prop.length == 0) return;
 
     CGFloat len = 0;
-    if ([prop isEqualToString:@"width"]) {
-        if (AKLength(value, &len)) { _hasWidth = YES; _width = len; }
-    } else if ([prop isEqualToString:@"height"]) {
-        if (AKLength(value, &len)) { _hasHeight = YES; _height = len; }
-    } else if ([prop isEqualToString:@"min-width"]) {
-        if (AKLength(value, &len) && len > 0) { _hasMinWidth = YES; _minWidth = len; }
-    } else if ([prop isEqualToString:@"min-height"]) {
-        if (AKLength(value, &len) && len > 0) { _hasMinHeight = YES; _minHeight = len; }
-    } else if ([prop isEqualToString:@"display"]) {
-        if ([value isEqualToString:@"flex"]) _isFlex = YES;
-    } else if ([prop isEqualToString:@"flex-direction"]) {
-        if ([value hasPrefix:@"column"]) _flexDirectionColumn = YES;
-    } else if ([prop isEqualToString:@"justify-content"]) {
-        if ([value isEqualToString:@"center"]) { _justifyContent = AKJustifyCenter; _hasJustifyContent = YES; }
-        else if ([value isEqualToString:@"flex-end"]) { _justifyContent = AKJustifyFlexEnd; _hasJustifyContent = YES; }
-        else if ([value isEqualToString:@"space-between"]) { _justifyContent = AKJustifySpaceBetween; _hasJustifyContent = YES; }
-        else if ([value isEqualToString:@"flex-start"]) { _justifyContent = AKJustifyFlexStart; _hasJustifyContent = YES; }
-    } else if ([prop isEqualToString:@"align-items"]) {
-        if ([value isEqualToString:@"center"]) { _alignItems = AKAlignCenter; _hasAlignItems = YES; }
-        else if ([value isEqualToString:@"flex-end"]) { _alignItems = AKAlignFlexEnd; _hasAlignItems = YES; }
-        else if ([value isEqualToString:@"flex-start"]) { _alignItems = AKAlignFlexStart; _hasAlignItems = YES; }
-    } else if ([prop isEqualToString:@"gap"]) {
-        // "gap: 8px" or "gap: 8px 16px" — take the first length.
-        NSString *first = AKTrim([[value componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
-                                  firstObject] ?: @"");
-        if (AKLength(first, &len) && len > 0) _gap = len;
-    } else if ([prop isEqualToString:@"margin"]) {
-        AKShorthand(value, &_marginTop, &_marginRight, &_marginBottom, &_marginLeft);
-    } else if ([prop isEqualToString:@"margin-top"]) {
-        if (AKLength(value, &len)) _marginTop = len;
-    } else if ([prop isEqualToString:@"margin-right"]) {
-        if (AKLength(value, &len)) _marginRight = len;
-    } else if ([prop isEqualToString:@"margin-bottom"]) {
-        if (AKLength(value, &len)) _marginBottom = len;
-    } else if ([prop isEqualToString:@"margin-left"]) {
-        if (AKLength(value, &len)) _marginLeft = len;
-    } else if ([prop isEqualToString:@"padding"]) {
-        AKShorthand(value, &_paddingTop, &_paddingRight, &_paddingBottom, &_paddingLeft);
-    } else if ([prop isEqualToString:@"padding-top"]) {
-        if (AKLength(value, &len)) _paddingTop = len;
-    } else if ([prop isEqualToString:@"padding-right"]) {
-        if (AKLength(value, &len)) _paddingRight = len;
-    } else if ([prop isEqualToString:@"padding-bottom"]) {
-        if (AKLength(value, &len)) _paddingBottom = len;
-    } else if ([prop isEqualToString:@"padding-left"]) {
-        if (AKLength(value, &len)) _paddingLeft = len;
-    } else if ([prop isEqualToString:@"color"] || [prop isEqualToString:@"text-color"]) {
-        NSColor *c = AKColorFromString(value);
-        if (c) _textColor = c;
-    } else if ([prop isEqualToString:@"background"] || [prop isEqualToString:@"background-color"]) {
-        if ([value rangeOfString:@"-gradient("].location != NSNotFound) {
-            [AKStyle ak_parseGradient:value into:self];
-        } else {
-            NSColor *c = AKColorFromString(value);
-            if (c) _backgroundColor = c;
-        }
-    } else if ([prop isEqualToString:@"background-image"]) {
-        [AKStyle ak_parseGradient:value into:self];
-    } else if ([prop isEqualToString:@"border-radius"]) {
-        if (AKLength(value, &len) && len > 0) _borderRadius = len;
-    } else if ([prop isEqualToString:@"border"]) {
-        // e.g. "1px solid #cccccc"
-        NSArray<NSString *> *toks = [value componentsSeparatedByString:@" "];
-        for (NSString *raw in toks) {
-            NSString *t = AKTrim(raw);
-            if (t.length == 0) continue;
-            if (AKLength(t, &len)) { _borderWidth = len; }
-            else {
-                NSColor *c = AKColorFromString(t);
-                if (c) _borderColor = c;
-            }
-        }
-        if (_borderWidth > 0 && !_borderColor) _borderColor = [NSColor colorWithWhite:0.5 alpha:1.0];
-    } else if ([prop isEqualToString:@"border-width"]) {
-        if (AKLength(value, &len)) { _borderWidth = len; if (!_borderColor) _borderColor = [NSColor colorWithWhite:0.5 alpha:1.0]; }
-    } else if ([prop isEqualToString:@"border-color"]) {
-        NSColor *c = AKColorFromString(value);
-        if (c) _borderColor = c;
-    } else if ([prop isEqualToString:@"font-size"]) {
-        if (AKLength(value, &len) && len > 0) { _fontSize = len; _hasFontSize = YES; }
-    } else if ([prop isEqualToString:@"font-style"]) {
-        if ([value hasPrefix:@"italic"] || [value hasPrefix:@"oblique"]) _italic = YES;
-    } else if ([prop isEqualToString:@"font-family"]) {
-        _fontFamily = AKTrim([value stringByReplacingOccurrencesOfString:@"\"" withString:@""]);
-    } else if ([prop isEqualToString:@"font-weight"]) {
-        if ([value isEqualToString:@"bold"] || [value isEqualToString:@"bolder"] ||
-            [value hasPrefix:@"6"] || [value hasPrefix:@"7"] || [value hasPrefix:@"8"] || [value hasPrefix:@"9"]) {
-            _bold = YES;
-        }
-    } else if ([prop isEqualToString:@"text-align"]) {
-        if ([value isEqualToString:@"center"]) _textAlign = NSTextAlignmentCenter;
-        else if ([value isEqualToString:@"right"]) _textAlign = NSTextAlignmentRight;
-        else _textAlign = NSTextAlignmentLeft;
-    } else if ([prop isEqualToString:@"position"]) {
-        _positionAbsolute = [value isEqualToString:@"absolute"];
-    } else if ([prop isEqualToString:@"top"]) {
-        if (AKLength(value, &len)) { _hasTop = YES; _top = len; }
-    } else if ([prop isEqualToString:@"left"]) {
-        if (AKLength(value, &len)) { _hasLeft = YES; _left = len; }
-    }
+    BOOL hasLen = AKLength(value, &len);
+    AKDeclHandler handler = AKHandlers()[prop];
+    if (handler) handler(self, value, len, hasLen);
 }
 
 - (id)copyWithZone:(NSZone *)zone {
@@ -391,7 +396,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
             pos = close.location + 1;
 
             if (selector.length == 0) continue;
-            AKRule *rule = [[AKRule alloc] init];
+            AKRule *rule = [AKRule new];
             rule.selector = selector.lowercaseString;
             rule.style = [AKStyle ak_styleFromInlineCSS:body];
             [_rules addObject:rule];
@@ -442,7 +447,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
                             classes:(NSArray<NSString *> *)classes
                      ancestorTokens:(NSArray<NSString *> *)ancestorTokens {
     if (_rules.count == 0) return nil;
-    AKStyle *result = [[AKStyle alloc] init];
+    AKStyle *result = [AKStyle new];
     BOOL matched = NO;
     for (AKRule *rule in _rules) {
         if ([self ak_rule:rule matchesTag:tag id:eid classes:classes ancestors:ancestorTokens]) {

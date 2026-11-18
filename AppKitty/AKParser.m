@@ -145,19 +145,27 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if (self.owner) {
         objc_setAssociatedObject(self.owner, AKElementByIdKey, self.elementById, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    NSView *root = self.rootView ?: [self ak_makeContainer:[[AKStyle alloc] init] withBorder:NO];
+    NSView *root = self.rootView ?: [self ak_makeContainer:[AKStyle new] withBorder:NO];
     return root;
 }
 
 #pragma mark - NSXMLParserDelegate
 
-- (void)parserDidStartDocument:(NSXMLParser *)parser {
-    // Everything before <body> attaches to a throw-away host.
-    AKCtx *ctx = [[AKCtx alloc] init];
-    ctx.host = [AKFlippedView new];
-    ctx.style = [[AKStyle alloc] init];
+/// Push a context for the element and return it (stack bookkeeping in one place).
+- (AKCtx *)ak_pushCtx:(NSString *)tag host:(NSView *)host style:(AKStyle *)style classes:(NSArray<NSString *> *)classes {
+    AKCtx *ctx = [AKCtx new];
+    ctx.host = host;
+    ctx.style = style;
+    ctx.tag = tag;
+    ctx.classes = classes;
     ctx.text = [NSMutableString string];
     [self.stack addObject:ctx];
+    return ctx;
+}
+
+- (void)parserDidStartDocument:(NSXMLParser *)parser {
+    // Everything before <body> attaches to a throw-away host.
+    [self ak_pushCtx:nil host:[AKFlippedView new] style:[AKStyle new] classes:nil];
 }
 
 - (void)parser:(NSXMLParser *)parser didStartElement:(NSString *)name
@@ -168,25 +176,15 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     AKCtx *top = self.stack.lastObject;
 
     if ([tag isEqualToString:@"style"]) {
-        AKCtx *ctx = [[AKCtx alloc] init];
-        ctx.host = top.host;
-        ctx.style = [[AKStyle alloc] init];
-        ctx.tag = tag;
-        ctx.text = [NSMutableString string];
+        AKCtx *ctx = [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
         ctx.isStyleTag = YES;
-        [self.stack addObject:ctx];
         return;
     }
 
-    if ([tag isEqualToString:@"html"] || [tag isEqualToString:@"head"] ||
-        [tag isEqualToString:@"form"] || [tag isEqualToString:@"title"] ||
-        [tag isEqualToString:@"meta"] || [tag isEqualToString:@"link"]) {
-        AKCtx *ctx = [[AKCtx alloc] init];
-        ctx.host = top.host;
-        ctx.style = [[AKStyle alloc] init];
-        ctx.tag = tag;
-        ctx.text = [NSMutableString string];
-        [self.stack addObject:ctx];
+    // Structural tags: transparent pass-through containers.
+    if ([tag isEqualToString:@"html"] || [tag isEqualToString:@"head"] || [tag isEqualToString:@"form"] ||
+        [tag isEqualToString:@"title"] || [tag isEqualToString:@"meta"] || [tag isEqualToString:@"link"]) {
+        [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
         return;
     }
 
@@ -194,19 +192,13 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     NSString *eid = attributes[@"id"];
     NSArray<NSString *> *classes = [[attributes[@"class"] componentsSeparatedByString:@" "]
                                     filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != ''"]];
-    AKStyle *style = [self ak_resolveStyle:tag id:eid classes:classes] ?: [[AKStyle alloc] init];
+    AKStyle *style = [self ak_resolveStyle:tag id:eid classes:classes] ?: [AKStyle new];
     [style ak_mergeFrom:[AKStyle ak_styleFromInlineCSS:attributes[@"style"]]];
 
     if ([tag isEqualToString:@"body"]) {
         self.rootView = [self ak_makeContainer:style withBorder:(style.borderWidth > 0 || style.backgroundColor != nil)];
         [self ak_applyStyle:style toView:self.rootView];
-        AKCtx *ctx = [[AKCtx alloc] init];
-        ctx.host = [self ak_contentHost:self.rootView];
-        ctx.style = style;
-        ctx.tag = tag;
-        ctx.classes = classes;
-        ctx.text = [NSMutableString string];
-        [self.stack addObject:ctx];
+        [self ak_pushCtx:tag host:[self ak_contentHost:self.rootView] style:style classes:classes];
         return;
     }
 
@@ -223,13 +215,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     // <tr>/<th>/<td> are transparent: they only collect text; the open
     // <table> ctx turns them into column prototypes and rows on close.
     if ([tag isEqualToString:@"tr"] || [tag isEqualToString:@"th"] || [tag isEqualToString:@"td"]) {
-        AKCtx *ctx = [[AKCtx alloc] init];
-        ctx.host = top.host;
-        ctx.style = style;
-        ctx.tag = tag;
-        ctx.classes = classes;
-        ctx.text = [NSMutableString string];
-        [self.stack addObject:ctx];
+        [self ak_pushCtx:tag host:top.host style:style classes:classes];
         if ([tag isEqualToString:@"tr"]) {
             AKCtx *table = [self ak_openTable];
             if (table) table.currentRow = [NSMutableArray array];
@@ -240,13 +226,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     NSView *view = [self ak_viewForTag:tag attributes:attributes style:style];
     if (!view) {  // unknown tag: treat as transparent container
         NSLog(@"AppKitty: unsupported HTML element '<%@>' — rendered as a transparent container", tag);
-        AKCtx *ctx = [[AKCtx alloc] init];
-        ctx.host = top.host;
-        ctx.style = style;
-        ctx.tag = tag;
-        ctx.classes = classes;
-        ctx.text = [NSMutableString string];
-        [self.stack addObject:ctx];
+        [self ak_pushCtx:tag host:top.host style:style classes:classes];
         return;
     }
 
@@ -257,14 +237,10 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if (eid.length > 0) self.elementById[eid] = view;
     [self ak_bindAttributes:attributes toView:view];
 
-    AKCtx *ctx = [[AKCtx alloc] init];
-    ctx.host = [view isKindOfClass:NSBox.class] ? ((NSBox *)view).contentView : view;
-    ctx.style = style;
-    ctx.tag = tag;
-    ctx.classes = classes;
-    ctx.text = [NSMutableString string];
-    [self.stack addObject:ctx];
-
+    AKCtx *ctx = [self ak_pushCtx:tag
+                           host:[view isKindOfClass:NSBox.class] ? ((NSBox *)view).contentView : view
+                          style:style
+                        classes:classes];
     if ([tag isEqualToString:@"table"]) [self ak_prepareTable:ctx view:view attributes:attributes];
 }
 
@@ -301,8 +277,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
 
     NSString *tag = name.lowercaseString;
-    if ([tag isEqualToString:@"th"] || [tag isEqualToString:@"td"] ||
-        [tag isEqualToString:@"tr"] || [tag isEqualToString:@"table"]) {
+    if ([tag isEqualToString:@"th"] || [tag isEqualToString:@"td"] || [tag isEqualToString:@"tr"] || [tag isEqualToString:@"table"]) {
         [self ak_tableEnd:tag ctx:ctx];
         return;
     }
@@ -341,8 +316,8 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     CGFloat rootW = rs.hasWidth ? rs.width : MAX(480.0, rs.minWidth);
     CGFloat contentW = rootW - rs.paddingLeft - rs.paddingRight;
     CGFloat h = [self ak_layoutHost:[self ak_contentHost:root] style:rs contentWidth:contentW fixedAncestor:NO];
-    [root setFrame:NSMakeRect(0, 0, rootW, h + rs.paddingTop + rs.paddingBottom)];
-    [root setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    root.frame = NSMakeRect(0, 0, rootW, h + rs.paddingTop + rs.paddingBottom);
+    root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     // Every box is now at its final size, so it is safe to activate the
     // autoresizing masks. Doing it here (rather than mid-layout) avoids the
     // delta-stretch caused by NSBox finalizing its contentView.
@@ -391,86 +366,90 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if ([tag isEqualToString:@"div"]) {
         return [self ak_makeContainer:s withBorder:(s.borderWidth > 0 || s.backgroundColor != nil)];
     }
-    if ([tag isEqualToString:@"label"] || [tag isEqualToString:@"span"] || [tag isEqualToString:@"p"] ||
-        [tag isEqualToString:@"h1"] || [tag isEqualToString:@"h2"] || [tag isEqualToString:@"h3"] ||
-        [tag isEqualToString:@"h4"] || [tag isEqualToString:@"h5"] || [tag isEqualToString:@"h6"] ||
-        [tag isEqualToString:@"b"] || [tag isEqualToString:@"strong"] ||
-        [tag isEqualToString:@"i"] || [tag isEqualToString:@"em"]) {
-        if ([tag hasPrefix:@"h"] && tag.length == 2) {
-            NSInteger level = [tag characterAtIndex:1] - '0';
-            if (level >= 1 && level <= 6 && !s.hasFontSize) {
-                s.fontSize = 24.0 - (CGFloat)(level - 1) * 2.0;  // h1=24 … h6=14
-                s.hasFontSize = YES;
-            }
+
+    // Text elements → label. Headings get a default size (h1=24 … h6=14);
+    // p and headings are block-level, so they force vertical flow in their
+    // parent and wrap at the available width.
+    NSDictionary<NSString *, NSNumber *> *headingSizes =
+        @{ @"h1": @24, @"h2": @22, @"h3": @20, @"h4": @18, @"h5": @16, @"h6": @14 };
+    NSNumber *heading = headingSizes[tag];
+    if (heading || [tag isEqualToString:@"p"] ||
+        [@[@"label", @"span", @"b", @"strong", @"i", @"em"] containsObject:tag]) {
+        if (heading) {
+            if (!s.hasFontSize) { s.fontSize = heading.doubleValue; s.hasFontSize = YES; }
             s.bold = YES;
         }
         if ([tag isEqualToString:@"b"] || [tag isEqualToString:@"strong"]) s.bold = YES;
         if ([tag isEqualToString:@"i"] || [tag isEqualToString:@"em"]) s.italic = YES;
         NSTextField *label = [self ak_makeLabel:@"" style:s];
-        // p and headings are block-level in HTML; they force vertical flow
-        // in their parent and wrap at the available width.
-        if ([tag isEqualToString:@"p"] || ([tag hasPrefix:@"h"] && tag.length == 2)) {
+        if (heading || [tag isEqualToString:@"p"]) {
             objc_setAssociatedObject(label, kAKBlockViewKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         return label;
     }
+
     if ([tag isEqualToString:@"button"]) {
         NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:NULL];
         b.bezelStyle = NSBezelStyleRounded;
         return b;
     }
-    if ([tag isEqualToString:@"input"]) {
-        NSString *type = (a[@"type"] ?: @"text").lowercaseString;
-        if ([type isEqualToString:@"checkbox"]) {
-            NSButton *b = [NSButton checkboxWithTitle:@"" target:nil action:NULL];
-            if ([a[@"value"] isEqualToString:@"true"] || [a[@"value"] isEqualToString:@"checked"] || a[@"checked"]) {
-                b.state = NSControlStateValueOn;
-            }
-            return b;
-        }
-        if ([type isEqualToString:@"radio"]) {
-            return [NSButton radioButtonWithTitle:@"" target:nil action:NULL];
-        }
-        if ([type isEqualToString:@"button"]) {
-            return [NSButton buttonWithTitle:@"" target:nil action:NULL];
-        }
-        NSTextField *tf = [[NSTextField alloc] initWithFrame:NSZeroRect];
-        tf.editable = YES;
-        tf.bezeled = YES;
-        tf.bezelStyle = NSTextFieldSquareBezel;
-        tf.selectable = YES;
-        if (a[@"value"].length > 0) tf.stringValue = a[@"value"];
-        if (a[@"placeholder"].length > 0) tf.placeholderString = a[@"placeholder"];
-        return tf;
-    }
+    if ([tag isEqualToString:@"input"]) return [self ak_viewForInput:a];
     if ([tag isEqualToString:@"img"]) {
-        NSImageView *iv = [[NSImageView alloc] init];
+        NSImageView *iv = [NSImageView new];
         iv.imageScaling = NSImageScaleProportionallyUpOrDown;
         iv.image = [self ak_imageForSrc:a[@"src"]];
         return iv;
     }
-    if ([tag isEqualToString:@"table"]) {
-        // NSTableView lives in an NSScrollView, exactly as in a XIB.
-        NSScrollView *sv = [[NSScrollView alloc] initWithFrame:NSZeroRect];
-        sv.hasVerticalScroller = YES;
-        sv.autohidesScrollers = YES;
-        sv.borderType = NSNoBorder;
-        NSTableView *tv = [[NSTableView alloc] initWithFrame:NSZeroRect];
-        tv.usesAlternatingRowBackgroundColors = YES;
-        tv.rowHeight = 22;
-        tv.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
-        tv.autoresizingMask = NSViewWidthSizable;
-        NSTableHeaderView *hv = [[NSTableHeaderView alloc] initWithFrame:NSZeroRect];
-        hv.tableView = tv;
-        tv.headerView = hv;
-        sv.documentView = tv;
-        return sv;
-    }
+    if ([tag isEqualToString:@"table"]) return [self ak_makeTableView];
     return nil;
 }
 
+/// <input> — type → button builder; anything else is a text field.
+- (NSView *)ak_viewForInput:(NSDictionary<NSString *, NSString *> *)a {
+    NSButton *(^checkbox)(NSDictionary<NSString *, NSString *> *) = ^(NSDictionary<NSString *, NSString *> *a) {
+        NSButton *b = [NSButton checkboxWithTitle:@"" target:nil action:NULL];
+        if ([a[@"value"] isEqualToString:@"true"] || [a[@"value"] isEqualToString:@"checked"] || a[@"checked"]) b.state = NSControlStateValueOn;
+        return b;
+    };
+    NSDictionary<NSString *, id> *buttons = @{
+        @"checkbox": checkbox,
+        @"radio":  ^{ return [NSButton radioButtonWithTitle:@"" target:nil action:NULL]; },
+        @"button": ^{ return [NSButton buttonWithTitle:@"" target:nil action:NULL]; },
+    };
+    NSString *type = (a[@"type"] ?: @"text").lowercaseString;
+    id (^build)(NSDictionary<NSString *, NSString *> *) = buttons[type];
+    if (build) return build(a);
+
+    NSTextField *tf = [NSTextField new];
+    tf.editable = YES;
+    tf.bezeled = YES;
+    tf.bezelStyle = NSTextFieldSquareBezel;
+    tf.selectable = YES;
+    if (a[@"value"].length > 0) tf.stringValue = a[@"value"];
+    if (a[@"placeholder"].length > 0) tf.placeholderString = a[@"placeholder"];
+    return tf;
+}
+
+/// <table> — an NSTableView in an NSScrollView, exactly as in a XIB.
+- (NSView *)ak_makeTableView {
+    NSScrollView *sv = [NSScrollView new];
+    sv.hasVerticalScroller = YES;
+    sv.autohidesScrollers = YES;
+    sv.borderType = NSNoBorder;
+    NSTableView *tv = [NSTableView new];
+    tv.usesAlternatingRowBackgroundColors = YES;
+    tv.rowHeight = 22;
+    tv.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
+    tv.autoresizingMask = NSViewWidthSizable;
+    NSTableHeaderView *hv = [NSTableHeaderView new];
+    hv.tableView = tv;
+    tv.headerView = hv;
+    sv.documentView = tv;
+    return sv;
+}
+
 - (NSView *)ak_makeContainer:(AKStyle *)style withBorder:(BOOL)bordered {
-    NSBox *box = [[NSBox alloc] init];
+    NSBox *box = [NSBox new];
     box.titlePosition = NSNoTitle;
     box.boxType = NSBoxCustom;
     box.borderType = bordered ? NSLineBorder : NSNoBorder;
@@ -481,7 +460,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 }
 
 - (NSTextField *)ak_makeLabel:(NSString *)text style:(AKStyle *)style {
-    NSTextField *tf = [[NSTextField alloc] initWithFrame:NSZeroRect];
+    NSTextField *tf = [NSTextField new];
     tf.editable = NO;
     tf.selectable = NO;
     tf.bezeled = NO;
@@ -725,7 +704,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     NSString *text = [ctx.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if ([tag isEqualToString:@"th"]) {
         [table.header addObject:text];
-        [table.headerStyles addObject:ctx.style ?: [[AKStyle alloc] init]];
+        [table.headerStyles addObject:ctx.style ?: [AKStyle new]];
     } else if ([tag isEqualToString:@"td"]) {
         if (table.currentRow) [table.currentRow addObject:text];
     } else if ([tag isEqualToString:@"tr"]) {
@@ -793,7 +772,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     // header strip).
     if ([tv.headerView isKindOfClass:NSTableHeaderView.class]) {
         NSTableHeaderView *hv = (NSTableHeaderView *)tv.headerView;
-        [hv setFrameSize:NSMakeSize(MAX(hv.frame.size.width, 100), 24)];
+        hv.frameSize = NSMakeSize(MAX(hv.frame.size.width, 100), 24);
     }
 }
 
@@ -833,14 +812,11 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
                   action, NSStringFromClass([self.owner class]));
             return;
         }
-        if ([v isKindOfClass:NSButton.class]) {
-            [(NSButton *)v setTarget:self.owner];
-            [(NSButton *)v setAction:sel];
-        } else if ([v isKindOfClass:NSTextField.class]) {
-            [(NSTextField *)v setTarget:self.owner];
-            [(NSTextField *)v setAction:sel];
+        if ([v isKindOfClass:NSControl.class]) {
+            ((NSControl *)v).target = self.owner;
+            ((NSControl *)v).action = sel;
         } else {
-            NSLog(@"AppKitty: action='%@' on <%@> is not bindable (only NSButton/NSTextField are supported)",
+            NSLog(@"AppKitty: action='%@' on <%@> is not bindable (only controls are supported)",
                   action, NSStringFromClass([v class]));
         }
     }
@@ -882,11 +858,11 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
             }
             if (w <= 0 || h <= 0) { w = 100; h = 100; }
         }
-        [child setFrameSize:NSMakeSize(w, h)];
+        child.frameSize = NSMakeSize(w, h);
 
         CGFloat leftMargin = first ? 0 : (cs.marginLeft > 0 ? cs.marginLeft : 8.0);
         CGFloat marginTop = cs.marginTop > 0 ? cs.marginTop : 0;
-        [child setFrameOrigin:NSMakePoint(x + leftMargin, top + marginTop)];
+        child.frameOrigin = NSMakePoint(x + leftMargin, top + marginTop);
         x += leftMargin + w + (cs.marginRight > 0 ? cs.marginRight : 0);
         maxH = MAX(maxH, h + marginTop + (cs.marginBottom > 0 ? cs.marginBottom : 0));
         first = NO;
@@ -939,17 +915,17 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if ([child isKindOfClass:NSScrollView.class]) {
         CGFloat w = cs.hasWidth ? cs.width : MAX(10, contentW - cs.marginLeft - cs.marginRight);
         CGFloat h = cs.hasHeight ? cs.height : [self ak_defaultTableHeight:child];
-        [child setFrameSize:NSMakeSize(w, h)];
+        child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
     if ([child isKindOfClass:NSBox.class]) {
         CGFloat w = cs.hasWidth ? cs.width : MAX(0, contentW - cs.marginLeft - cs.marginRight);
-        [child setFrameSize:NSMakeSize(w, 0)];
+        child.frameSize = NSMakeSize(w, 0);
         NSView *chost = [self ak_contentHost:child];
         CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
         CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
         h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
-        [child setFrameSize:NSMakeSize(w, h)];
+        child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
     if ([child isKindOfClass:NSControl.class]) {
@@ -980,7 +956,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         }
         if (w <= 0 || h <= 0) { w = 100; h = 100; }
     }
-    [child setFrameSize:NSMakeSize(w, h)];
+    child.frameSize = NSMakeSize(w, h);
     return NSMakeSize(w, h);
 }
 
@@ -989,18 +965,18 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if ([child isKindOfClass:NSScrollView.class]) {
         CGFloat w = cs.hasWidth ? cs.width : 300;
         CGFloat h = cs.hasHeight ? cs.height : [self ak_defaultTableHeight:child];
-        [child setFrameSize:NSMakeSize(w, h)];
+        child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
     if ([child isKindOfClass:NSBox.class]) {
         CGFloat w = cs.hasWidth ? cs.width : [self ak_naturalWidth:child cs:cs];
         w = MIN(w, MAX(10, contentW - cs.marginLeft - cs.marginRight));
-        [child setFrameSize:NSMakeSize(w, 0)];
+        child.frameSize = NSMakeSize(w, 0);
         NSView *chost = [self ak_contentHost:child];
         CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
         CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
         h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
-        [child setFrameSize:NSMakeSize(w, h)];
+        child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
     if ([child isKindOfClass:NSControl.class]) {
@@ -1017,7 +993,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         }
         if (w <= 0 || h <= 0) { w = 100; h = 100; }
     }
-    [child setFrameSize:NSMakeSize(w, h)];
+    child.frameSize = NSMakeSize(w, h);
     return NSMakeSize(w, h);
 }
 
@@ -1074,7 +1050,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
             NSSize need = [((NSTextField *)child).cell
                            cellSizeForBounds:NSMakeRect(0, 0, newW, CGFLOAT_MAX)];
             CGFloat newH = MAX(need.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
-            [(NSTextField *)child setFrameSize:NSMakeSize(newW, newH)];
+            ((NSTextField *)child).frameSize = NSMakeSize(newW, newH);
             sizes[victim] = [NSValue valueWithSize:NSMakeSize(newW, newH)];
             itemsW = itemsW - old.width + newW;
             maxH = MAX(maxH, newH);
@@ -1108,7 +1084,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
             case AKAlignCenter:    dy = (maxH - sz.height) * 0.5; break;
             case AKAlignFlexEnd:   dy = maxH - sz.height; break;
         }
-        [child setFrameOrigin:NSMakePoint(x, s.paddingTop + dy)];
+        child.frameOrigin = NSMakePoint(x, s.paddingTop + dy);
         // Fixed size, pinned top-left; recorded and applied in the final pass.
         objc_setAssociatedObject(child, kAKPendingMaskKey,
                                  @(NSViewMaxXMargin | NSViewMaxYMargin),
@@ -1184,7 +1160,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         } else {
             x = s.paddingLeft + MAX(0, contentW - sz.width);
         }
-        [child setFrameOrigin:NSMakePoint(x, y + (cs.marginTop > 0 ? cs.marginTop : 0))];
+        child.frameOrigin = NSMakePoint(x, y + (cs.marginTop > 0 ? cs.marginTop : 0));
         // Blocks stretch horizontally; natural-width items stay pinned.
         NSUInteger mask = block ? (NSViewWidthSizable | NSViewMaxYMargin)
                                : (NSViewMaxXMargin | NSViewMaxYMargin);
@@ -1215,9 +1191,9 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         CGFloat w = sz.width, h = sz.height;
 
         if (cs.positionAbsolute && (cs.hasTop || cs.hasLeft)) {
-            [child setFrameOrigin:NSMakePoint(cs.hasLeft ? cs.left : x0, cs.hasTop ? cs.top : y)];
+            child.frameOrigin = NSMakePoint(cs.hasLeft ? cs.left : x0, cs.hasTop ? cs.top : y);
         } else {
-            [child setFrameOrigin:NSMakePoint(x0 + cs.marginLeft, y + cs.marginTop)];
+            child.frameOrigin = NSMakePoint(x0 + cs.marginLeft, y + cs.marginTop);
             y += cs.marginTop + h + cs.marginBottom;
         }
         // Autoresizing: an element may only stretch if it has no explicit
@@ -1249,7 +1225,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 - (void)ak_applyPendingMasks {
     for (NSView *v in self.pendingMaskViews) {
         NSNumber *mask = (NSNumber *)objc_getAssociatedObject(v, kAKPendingMaskKey);
-        if (mask) [v setAutoresizingMask:mask.unsignedIntegerValue];
+        if (mask) v.autoresizingMask = mask.unsignedIntegerValue;
     }
 }
 
