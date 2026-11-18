@@ -333,7 +333,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     CGFloat rootW = rs.hasWidth ? rs.width : MAX(480.0, rs.minWidth);
     CGFloat contentW = rootW - rs.paddingLeft - rs.paddingRight;
     CGFloat h = [self ak_layoutHost:[self ak_contentHost:root] style:rs contentWidth:contentW fixedAncestor:NO];
-    root.frame = NSMakeRect(0, 0, rootW, h + rs.paddingTop + rs.paddingBottom);
+    root.frame = NSMakeRect(0, 0, rootW, h + (rs.borderWidth > 0 ? 2 * rs.borderWidth : 0));
     root.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     // Every box is now at its final size, so it is safe to activate the
     // autoresizing masks. Doing it here (rather than mid-layout) avoids the
@@ -891,7 +891,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [self.pendingMaskViews addObject:child];
     }
-    return top + maxH;
+    return top + maxH + s.paddingBottom;
 }
 
 /// Shrink-to-fit width of a flex-row item (boxes: widest child + padding).
@@ -941,7 +941,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         NSView *chost = [self ak_contentHost:child];
         CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
         CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
-        h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        h += (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
         child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
@@ -992,7 +992,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         NSView *chost = [self ak_contentHost:child];
         CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
         CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
-        h += cs.paddingTop + cs.paddingBottom + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        h += (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
         child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
@@ -1185,7 +1185,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         [self.pendingMaskViews addObject:child];
         y += sz.height + (cs.marginBottom > 0 ? cs.marginBottom : 0) + between;
     }
-    return y;
+    return y + s.paddingBottom;
 }
 
 - (CGFloat)ak_layoutHost:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
@@ -1234,7 +1234,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         objc_setAssociatedObject(child, kAKPendingMaskKey, @(mask), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [self.pendingMaskViews addObject:child];
     }
-    return y;
+    return y + s.paddingBottom;
 }
 
 #pragma mark - Autoresizing (applied once, after the tree is final-sized)
