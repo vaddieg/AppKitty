@@ -28,6 +28,10 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 @property (nonatomic, assign) CGFloat borderRadius;
 
 // Gradient background (background: linear-gradient(...) / radial-gradient(...))
+// background-image: url(...) — a file name (bundle resource, absolute or
+// relative path) resolved by the parser; NSImage loads PNG/PDF/SVG/….
+@property (nonatomic, copy, nullable) NSString *backgroundImageSrc;
+
 @property (nonatomic, assign) BOOL hasGradient;
 @property (nonatomic, assign) BOOL gradientIsRadial;
 @property (nonatomic, assign) CGFloat gradientAngle;  // CSS degrees, 0 = to top

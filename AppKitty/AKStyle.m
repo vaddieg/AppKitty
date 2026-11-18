@@ -126,6 +126,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
         self.gradientAngle = o.gradientAngle;
         self.gradientColors = o.gradientColors;
     }
+    if (o.backgroundImageSrc) self.backgroundImageSrc = o.backgroundImageSrc;
     if (o.textColor) self.textColor = o.textColor;
     if (o.hasFontSize) { self.fontSize = o.fontSize; self.hasFontSize = YES; }
     if (o.fontFamily) self.fontFamily = o.fontFamily;
@@ -233,12 +234,30 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             NSColor *c = AKColorFromString(v);
             if (c) s.textColor = c;
         };
+        // url(...) → the source, quoted or bare.
+        NSString *(^ak_url)(NSString *) = ^(NSString *v) {
+            NSRange open = [v rangeOfString:@"url("];
+            if (open.location == NSNotFound) return (NSString *)nil;
+            NSString *rest = AKTrim([v substringFromIndex:open.location + open.length]);
+            NSRange close = [rest rangeOfString:@")"];
+            if (close.location != NSNotFound) rest = [rest substringToIndex:close.location];
+            rest = AKTrim(rest);
+            if (rest.length >= 2 && (([rest hasPrefix:@"\""] && [rest hasSuffix:@"\""]) ||
+                                    ([rest hasPrefix:@"'"] && [rest hasSuffix:@"'"]))) {
+                rest = [rest substringWithRange:NSMakeRange(1, rest.length - 2)];
+            }
+            return rest.length > 0 ? rest : (NSString *)nil;
+        };
         AKDeclHandler background = ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
             if ([v rangeOfString:@"-gradient("].location != NSNotFound) {
                 [AKStyle ak_parseGradient:v into:s];
             } else {
-                NSColor *c = AKColorFromString(v);
-                if (c) s.backgroundColor = c;
+                NSString *src = ak_url(v);
+                if (src) s.backgroundImageSrc = src;
+                else {
+                    NSColor *c = AKColorFromString(v);
+                    if (c) s.backgroundColor = c;
+                }
             }
         };
         AKDeclHandler border = ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
@@ -296,7 +315,11 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             @"text-color":     textColor,
             @"background":     background,
             @"background-color": background,
-            @"background-image": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { [AKStyle ak_parseGradient:v into:s]; },
+            @"background-image": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                NSString *src = ak_url(v);
+                if (src) s.backgroundImageSrc = src;
+                else [AKStyle ak_parseGradient:v into:s];
+            },
             @"border-radius":  ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) s.borderRadius = len; },
             @"border":         border,
             @"border-width":   ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {

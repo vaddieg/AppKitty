@@ -53,7 +53,9 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `label`/`span`/`p` → non-editable `NSTextField`
     - `button` → `NSButton`
     - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`
-    - `img` → `NSImageView` (loads relative to the HTML file's directory)
+    - `img` → `NSImageView` (loads from the bundle, an absolute path, or
+      relative to the HTML file; PNG/PDF/**SVG**/TIFF/ICNS — NSImage decodes
+      SVG natively)
     - `table` → `NSTableView` inside an `NSScrollView` (exactly as a XIB
       pairs them): `th` cells define the columns (title, font, color, width);
       `td` rows are captured as static data; boolean `data-datasource` /
@@ -66,6 +68,9 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - binds `data-action="selector:"` to the owner as target/action
       (fires on click for buttons, and when editing ends for `<input type=text>`)
     - `background: linear-gradient(...)` / `radial-gradient(...)` → `CAGradientLayer`
+    - `background-image: url(...)` / `background: url(...)` → an `NSImageView`
+      pinned behind the container's content (stretched to fill, like
+      `background-size: 100% 100%`); the file is resolved exactly like `<img>`
     - `border` + `border-radius` → drawn on the container's `CALayer`
       (`borderWidth`/`borderColor`/`cornerRadius`), so the border follows the
       rounded corners; the `NSBox` cell only supplies the solid fill, clipped by

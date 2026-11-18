@@ -509,7 +509,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     for (NSBundle *bundle in bundles) {
         NSString *path = type ? [bundle pathForResource:name ofType:type] : nil;
         if (!path && !type) {
-            for (NSString *t in @[@"png", @"pdf", @"tiff", @"icns"]) {
+            for (NSString *t in @[@"png", @"pdf", @"svg", @"tiff", @"icns"]) {
                 path = [bundle pathForResource:name ofType:t];
                 if (path) break;
             }
@@ -594,7 +594,9 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
             ((NSTableView *)sv.documentView).backgroundColor = s.backgroundColor ?: [NSColor controlBackgroundColor];
         }
     }
-    // Appearance: gradient background (CAGradientLayer) and rounded corners.
+    // Appearance: background image, gradient background (CAGradientLayer),
+    // and rounded corners.
+    if (s.backgroundImageSrc.length > 0) [self ak_applyBackgroundImage:s toView:v];
     if (s.hasGradient) [self ak_applyGradient:s toView:v];
     if (s.borderRadius > 0) [self ak_applyCornerRadius:s toView:v];
 
@@ -603,6 +605,24 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 
 - (NSView *)ak_gradientTarget:(NSView *)v {
     return [v isKindOfClass:NSBox.class] ? ((NSBox *)v).contentView : v;
+}
+
+/// background-image: url(...) — an NSImageView behind the content, stretched
+/// to the view (CSS background default is the image's own size; for app UI
+/// the useful behavior is fill, like background-size: 100% 100%).
+- (void)ak_applyBackgroundImage:(AKStyle *)s toView:(NSView *)v {
+    NSImage *image = [self ak_imageForSrc:s.backgroundImageSrc];
+    if (!image) {
+        NSLog(@"AppKitty: background-image '%@' could not be loaded", s.backgroundImageSrc);
+        return;
+    }
+    NSView *target = [self ak_gradientTarget:v];
+    NSImageView *iv = [NSImageView new];
+    iv.image = image;
+    iv.imageScaling = NSImageScaleAxesIndependently;
+    iv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    iv.frame = target.bounds;
+    [target addSubview:iv positioned:NSWindowBelow relativeTo:nil];
 }
 
 - (void)ak_applyGradient:(AKStyle *)s toView:(NSView *)v {
