@@ -58,6 +58,23 @@ NSString * const AKErrorDomain = @"AppKitty";
 @implementation AKCtx
 @end
 
+#pragma mark - Container box
+
+/// NSBox re-insets a custom contentView by a few points on each side whenever
+/// the box is resized (e.g. when the window adopts it), and the
+/// autoresizing children absorb that spurious delta — the page loses pixels
+/// of padding on every edge. Pin the content view exactly to the bounds.
+@interface AKBox : NSBox @end
+@implementation AKBox
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize {
+    if (self.contentView) self.contentView.frame = self.bounds;
+}
+- (void)layout {
+    [super layout];
+    if (self.contentView) self.contentView.frame = self.bounds;
+}
+@end
+
 #pragma mark - AKParser
 
 @interface AKParser () <NSXMLParserDelegate>
@@ -449,7 +466,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 }
 
 - (NSView *)ak_makeContainer:(AKStyle *)style withBorder:(BOOL)bordered {
-    NSBox *box = [NSBox new];
+    NSBox *box = [AKBox new];
     box.titlePosition = NSNoTitle;
     box.boxType = NSBoxCustom;
     box.borderType = bordered ? NSLineBorder : NSNoBorder;
