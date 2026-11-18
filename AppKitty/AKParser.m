@@ -1,5 +1,6 @@
 #import "AKParser.h"
 #import "AKStyle.h"
+#import "AKTable.h"
 #import <objc/runtime.h>
 #import <QuartzCore/QuartzCore.h>
 
@@ -44,6 +45,14 @@ NSString * const AKErrorDomain = @"AppKitty";
 @property (nonatomic, copy) NSArray<NSString *> *classes;
 @property (nonatomic, strong) NSMutableString *text;
 @property (nonatomic, assign) BOOL isStyleTag;
+// <table> state (present on the table's ctx while it is open).
+@property (nonatomic, strong) NSTableView *tableView;
+@property (nonatomic, strong) NSMutableArray<NSString *> *header;
+@property (nonatomic, strong) NSMutableArray<AKStyle *> *headerStyles;
+@property (nonatomic, strong) NSMutableArray<NSMutableArray<NSString *> *> *tableRows;
+@property (nonatomic, strong) NSMutableArray<NSString *> *currentRow;
+@property (nonatomic, assign) BOOL wantsOwnerDataSource;
+@property (nonatomic, assign) BOOL wantsOwnerDelegate;
 @end
 
 @implementation AKCtx
@@ -73,6 +82,10 @@ static const void *kAKPendingMaskKey = &kAKPendingMaskKey;
 /// a container of only inline content (label/input/button/img) flows
 /// left-to-right in a single line.
 static void *const kAKBlockViewKey = &kAKBlockViewKey;
+
+// NSTableView.dataSource/delegate are not retaining: the static-mode
+// AKTableDataSource is kept alive by associating it with its scroll view.
+static const void *kAKTableSourceKey = &kAKTableSourceKey;
 
 @implementation AKParser
 
@@ -207,6 +220,23 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
         if (h > 0) { style.height = h; style.hasHeight = YES; }
     }
 
+    // <tr>/<th>/<td> are transparent: they only collect text; the open
+    // <table> ctx turns them into column prototypes and rows on close.
+    if ([tag isEqualToString:@"tr"] || [tag isEqualToString:@"th"] || [tag isEqualToString:@"td"]) {
+        AKCtx *ctx = [[AKCtx alloc] init];
+        ctx.host = top.host;
+        ctx.style = style;
+        ctx.tag = tag;
+        ctx.classes = classes;
+        ctx.text = [NSMutableString string];
+        [self.stack addObject:ctx];
+        if ([tag isEqualToString:@"tr"]) {
+            AKCtx *table = [self ak_openTable];
+            if (table) table.currentRow = [NSMutableArray array];
+        }
+        return;
+    }
+
     NSView *view = [self ak_viewForTag:tag attributes:attributes style:style];
     if (!view) {  // unknown tag: treat as transparent container
         NSLog(@"AppKitty: unsupported HTML element '<%@>' — rendered as a transparent container", tag);
@@ -234,6 +264,8 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
     ctx.classes = classes;
     ctx.text = [NSMutableString string];
     [self.stack addObject:ctx];
+
+    if ([tag isEqualToString:@"table"]) [self ak_prepareTable:ctx view:view attributes:attributes];
 }
 
 /// Style for the current element, with the ancestor chain (for descendant
@@ -265,6 +297,13 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
     [self.stack removeLastObject];
     if (ctx.isStyleTag) {
         self.sheet = [[AKStylesheet alloc] initWithCSS:self.cssBuffer];
+        return;
+    }
+
+    NSString *tag = name.lowercaseString;
+    if ([tag isEqualToString:@"th"] || [tag isEqualToString:@"td"] ||
+        [tag isEqualToString:@"tr"] || [tag isEqualToString:@"table"]) {
+        [self ak_tableEnd:tag ctx:ctx];
         return;
     }
 
@@ -410,6 +449,23 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
         iv.image = [self ak_imageForSrc:a[@"src"]];
         return iv;
     }
+    if ([tag isEqualToString:@"table"]) {
+        // NSTableView lives in an NSScrollView, exactly as in a XIB.
+        NSScrollView *sv = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+        sv.hasVerticalScroller = YES;
+        sv.autohidesScrollers = YES;
+        sv.borderType = NSNoBorder;
+        NSTableView *tv = [[NSTableView alloc] initWithFrame:NSZeroRect];
+        tv.usesAlternatingRowBackgroundColors = YES;
+        tv.rowHeight = 22;
+        tv.columnAutoresizingStyle = NSTableViewLastColumnOnlyAutoresizingStyle;
+        tv.autoresizingMask = NSViewWidthSizable;
+        NSTableHeaderView *hv = [[NSTableHeaderView alloc] initWithFrame:NSZeroRect];
+        hv.tableView = tv;
+        tv.headerView = hv;
+        sv.documentView = tv;
+        return sv;
+    }
     return nil;
 }
 
@@ -531,6 +587,17 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
         if (s.backgroundColor) b.bezelColor = s.backgroundColor;
         [self ak_applyButtonTitleColor:b];
     }
+    if ([v isKindOfClass:NSScrollView.class]) {
+        NSScrollView *sv = (NSScrollView *)v;
+        sv.borderType = s.borderWidth > 0 ? NSBezelBorder : NSNoBorder;
+        if (s.backgroundColor) {
+            sv.drawsBackground = YES;
+            sv.backgroundColor = s.backgroundColor;
+        }
+        if ([sv.documentView isKindOfClass:NSTableView.class]) {
+            ((NSTableView *)sv.documentView).backgroundColor = s.backgroundColor ?: [NSColor controlBackgroundColor];
+        }
+    }
     // Appearance: gradient background (CAGradientLayer) and rounded corners.
     if (s.hasGradient) [self ak_applyGradient:s toView:v];
     if (s.borderRadius > 0) [self ak_applyCornerRadius:s toView:v];
@@ -623,6 +690,113 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
     return v;
 }
 
+#pragma mark - <table> (NSTableView in an NSScrollView)
+
+// The open <table> ctx (nil when no table is on the stack).
+- (AKCtx *)ak_openTable {
+    for (AKCtx *c in self.stack) if (c.tableView) return c;
+    return nil;
+}
+
+- (void)ak_prepareTable:(AKCtx *)ctx view:(NSView *)view attributes:(NSDictionary<NSString *, NSString *> *)a {
+    if (![view isKindOfClass:NSScrollView.class]) return;
+    NSTableView *tv = [(NSScrollView *)view documentView];
+    if (![tv isKindOfClass:NSTableView.class]) return;
+    ctx.tableView = tv;
+    ctx.header = [NSMutableArray array];
+    ctx.headerStyles = [NSMutableArray array];
+    ctx.tableRows = [NSMutableArray array];
+    // Presence-based bindings: `data-datasource` / `data-delegate` (boolean
+    // attributes) point the table's dataSource/delegate at the owner.
+    ctx.wantsOwnerDataSource = [a objectForKey:@"data-datasource"] != nil;
+    ctx.wantsOwnerDelegate = [a objectForKey:@"data-delegate"] != nil;
+    // Tables are block-level: force vertical flow in their parent.
+    objc_setAssociatedObject(view, kAKBlockViewKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // id refers to the table itself (the scroll view is just its XIB wrapper).
+    NSString *eid = a[@"id"];
+    if (eid.length > 0) self.elementById[eid] = tv;
+}
+
+- (void)ak_tableEnd:(NSString *)tag ctx:(AKCtx *)ctx {
+    // For </table>, ctx is the table ctx (already popped); for th/td/tr,
+    // the table ctx is still open on the stack.
+    AKCtx *table = ctx.tableView ? ctx : [self ak_openTable];
+    if (!table) return;
+    NSString *text = [ctx.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if ([tag isEqualToString:@"th"]) {
+        [table.header addObject:text];
+        [table.headerStyles addObject:ctx.style ?: [[AKStyle alloc] init]];
+    } else if ([tag isEqualToString:@"td"]) {
+        if (table.currentRow) [table.currentRow addObject:text];
+    } else if ([tag isEqualToString:@"tr"]) {
+        if (table.currentRow.count > 0) [table.tableRows addObject:[table.currentRow copy]];
+        table.currentRow = [NSMutableArray array];
+    } else if ([tag isEqualToString:@"table"]) {
+        [self ak_finishTable:table];
+    }
+}
+
+- (void)ak_finishTable:(AKCtx *)ctx {
+    NSScrollView *sv = ctx.host;
+    NSTableView *tv = ctx.tableView;
+
+    NSArray<NSString *> *header = (ctx.header.count > 0) ? ctx.header : nil;
+    NSInteger n = (NSInteger)header.count;
+    if (n == 0 && ctx.tableRows.count > 0) n = (NSInteger)ctx.tableRows.firstObject.count;
+    if (n == 0) n = 1;
+
+    for (NSInteger i = 0; i < n; i++) {
+        NSTableColumn *col = [[NSTableColumn alloc]
+            initWithIdentifier:[NSString stringWithFormat:@"ak.col%ld", (long)(i + 1)]];
+        col.title = (header && i < (NSInteger)header.count) ? header[i]
+            : [NSString stringWithFormat:@"Column %ld", (long)(i + 1)];
+        AKStyle *cs = (i < (NSInteger)ctx.headerStyles.count) ? ctx.headerStyles[i] : nil;
+        if (cs) {
+            // Column prototype from the <th> cell's CSS (font, color, width).
+            if ([col.dataCell isKindOfClass:NSTextFieldCell.class]) {
+                NSTextFieldCell *cell = (NSTextFieldCell *)col.dataCell;
+                NSFont *font = [cs ak_font];
+                if (font) cell.font = font;
+                if (cs.textColor) cell.textColor = cs.textColor;
+            }
+            if (cs.hasWidth) {
+                col.width = cs.width;
+                col.minWidth = MIN(40, cs.width / 2);
+            } else {
+                col.width = 100;
+            }
+        } else {
+            col.width = 100;
+        }
+        [tv addTableColumn:col];
+    }
+
+    if (ctx.wantsOwnerDataSource) {
+        if (self.owner && [self.owner respondsToSelector:@selector(numberOfRowsInTableView:)]) {
+            tv.dataSource = self.owner;
+        } else {
+            NSLog(@"AppKitty: data-datasource on <table> but the owner does not implement "
+                  @"numberOfRowsInTableView: — the table will be empty");
+        }
+    } else if (ctx.tableRows.count > 0) {
+        // Static mode: feed the table from the HTML rows.
+        AKTableDataSource *src = [[AKTableDataSource alloc] initWithRows:ctx.tableRows];
+        tv.dataSource = src;
+        // dataSource is not retaining — keep the source alive on the scroll view.
+        objc_setAssociatedObject(sv, kAKTableSourceKey, src, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    if (ctx.wantsOwnerDelegate && self.owner) tv.delegate = self.owner;
+
+    // The header was created 0×0 before the columns existed; give it its
+    // height now (it keeps the width via the table's auto-layout of the
+    // header strip).
+    if ([tv.headerView isKindOfClass:NSTableHeaderView.class]) {
+        NSTableHeaderView *hv = (NSTableHeaderView *)tv.headerView;
+        [hv setFrameSize:NSMakeSize(MAX(hv.frame.size.width, 100), 24)];
+    }
+}
+
 #pragma mark - Owner bindings (data-outlet / data-action)
 
 // Binding attributes use the unified `data-` names (HTML5-valid custom
@@ -635,8 +809,14 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
         SEL setter = NSSelectorFromString(
             [NSString stringWithFormat:@"set%@%@:", [outlet substringToIndex:1].uppercaseString, [outlet substringFromIndex:1]]);
         if ([self.owner respondsToSelector:setter]) {
+            // A <table> binds to the NSTableView inside its scroll-view wrapper.
+            id target = v;
+            if ([v isKindOfClass:NSScrollView.class]) {
+                id doc = [(NSScrollView *)v documentView];
+                if ([doc isKindOfClass:NSTableView.class]) target = doc;
+            }
             @try {
-                [self.owner setValue:v forKey:outlet];
+                [self.owner setValue:target forKey:outlet];
             } @catch (NSException *e) {
                 NSLog(@"AppKitty: outlet binding failed for '%@': %@", outlet, e.reason);
             }
@@ -723,6 +903,7 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
 
 /// Shrink-to-fit width of a flex-row item (boxes: widest child + padding).
 - (CGFloat)ak_naturalWidth:(NSView *)child cs:(AKStyle *)cs {
+    if ([child isKindOfClass:NSScrollView.class]) return cs.hasWidth ? cs.width : 300;
     if ([child isKindOfClass:NSBox.class]) {
         NSView *chost = [self ak_contentHost:child];
         CGFloat maxChild = 0;
@@ -742,7 +923,25 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
 }
 
 /// Shared sizing for vertical / flex-column items (NSBox recurses).
+// Reserved default height for a <table> when CSS gives no height:
+// header + N rows, clamped to a sensible band (the scroll view keeps it
+// stable on resize — no re-layout).
+- (CGFloat)ak_defaultTableHeight:(NSView *)child {
+    if (![child isKindOfClass:NSScrollView.class]) return 140;
+    NSTableView *tv = (NSTableView *)[(NSScrollView *)child documentView];
+    if (![tv isKindOfClass:NSTableView.class] || !tv.dataSource) return 140;
+    NSInteger rows = [tv numberOfRows];
+    if (rows < 1) rows = 4;
+    return MIN(240, MAX(120, 30 + tv.rowHeight * rows + 6));
+}
+
 - (NSSize)ak_measureVerticalChild:(NSView *)child cs:(AKStyle *)cs contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    if ([child isKindOfClass:NSScrollView.class]) {
+        CGFloat w = cs.hasWidth ? cs.width : MAX(10, contentW - cs.marginLeft - cs.marginRight);
+        CGFloat h = cs.hasHeight ? cs.height : [self ak_defaultTableHeight:child];
+        [child setFrameSize:NSMakeSize(w, h)];
+        return NSMakeSize(w, h);
+    }
     if ([child isKindOfClass:NSBox.class]) {
         CGFloat w = cs.hasWidth ? cs.width : MAX(0, contentW - cs.marginLeft - cs.marginRight);
         [child setFrameSize:NSMakeSize(w, 0)];
@@ -787,6 +986,12 @@ static void *const kAKBlockViewKey = &kAKBlockViewKey;
 
 /// Sizing for flex-row items: natural (shrink-to-fit) width, no wrapping.
 - (NSSize)ak_measureRowItem:(NSView *)child cs:(AKStyle *)cs contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
+    if ([child isKindOfClass:NSScrollView.class]) {
+        CGFloat w = cs.hasWidth ? cs.width : 300;
+        CGFloat h = cs.hasHeight ? cs.height : [self ak_defaultTableHeight:child];
+        [child setFrameSize:NSMakeSize(w, h)];
+        return NSMakeSize(w, h);
+    }
     if ([child isKindOfClass:NSBox.class]) {
         CGFloat w = cs.hasWidth ? cs.width : [self ak_naturalWidth:child cs:cs];
         w = MIN(w, MAX(10, contentW - cs.marginLeft - cs.marginRight));

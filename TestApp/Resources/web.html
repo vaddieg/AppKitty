@@ -65,24 +65,23 @@
         margin-top: 8px;
       }
 
-      /* Table (placeholder — backed by NSTableView later). Each row is a
-         flex row; header + alternating shading give it a table look. */
-      .trow {
-        display: flex;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        padding: 6px 8px;
-        border-radius: 6px;
-        margin: 0 0 2px 0;
-      }
-      .trow label { font-size: 13px; color: #334155; }
-      .thead label { font-weight: bold; color: #0f172a; font-size: 12px; }
-      .thead { background-color: #eef2ff; }
-      .alt { background-color: #f1f5f9; }
+      /* Table elements become NSTableViews in an NSScrollView;
+         header-cell (th) styles become each column's prototype. */
+      th { font-size: 12px; font-weight: bold; color: #0f172a; }
 
       /* Main column */
       .main { width: 392px; }
+      .panel-title {
+        font-size: 14px;
+        font-weight: bold;
+        color: #0f172a;
+        margin-bottom: 6px;
+      }
+      .panel-note {
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 6px;
+      }
       h1 {
         font-size: 22px;
         font-weight: bold;
@@ -150,27 +149,31 @@
     <div class="layout">
       <div class="sidebar">
         <label class="side-title">Regions</label>
-        <div class="trow thead">
-          <label>Region</label>
-          <label>Uptime</label>
-        </div>
-        <div class="trow">
-          <label>us-east</label>
-          <label>99.98%</label>
-        </div>
-        <div class="trow alt">
-          <label>eu-west</label>
-          <label>99.90%</label>
-        </div>
-        <div class="trow">
-          <label>ap-south</label>
-          <label>99.72%</label>
-        </div>
-        <div class="trow alt">
-          <label>sa-east</label>
-          <label>98.90%</label>
-        </div>
-        <label class="side-note">Placeholder — will become an NSTableView.</label>
+        <!-- Static table: no data-datasource, so AppKitty feeds the
+             NSTableView straight from the <tr>/<td> rows above. -->
+        <table data-outlet="regionTable">
+          <tr>
+            <th>Region</th>
+            <th>Uptime</th>
+          </tr>
+          <tr>
+            <td>us-east</td>
+            <td>99.98%</td>
+          </tr>
+          <tr>
+            <td>eu-west</td>
+            <td>99.90%</td>
+          </tr>
+          <tr>
+            <td>ap-south</td>
+            <td>99.72%</td>
+          </tr>
+          <tr>
+            <td>sa-east</td>
+            <td>98.90%</td>
+          </tr>
+        </table>
+        <label class="side-note">Static — the rows come from the HTML.</label>
       </div>
 
       <div class="main">
@@ -196,6 +199,20 @@
             <img src="icon.png" width="40" height="40" />
             <label>Icons load from the bundle. Buttons stay fixed while text wraps.</label>
           </div>
+        </div>
+
+        <div class="panel">
+          <label class="panel-title">Recent builds</label>
+          <!-- Dynamic table: data-datasource / data-delegate point both at the
+               owner, which implements NSTableViewDataSource/Delegate. -->
+          <table data-outlet="liveTable" data-datasource="" data-delegate="">
+            <tr>
+              <th style="width: 70px;">Build</th>
+              <th style="width: 80px;">Status</th>
+              <th>When</th>
+            </tr>
+          </table>
+          <label class="panel-note">Dynamic — the owner feeds it. Click a row to select.</label>
         </div>
       </div>
     </div>

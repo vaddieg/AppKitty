@@ -10,6 +10,11 @@ NS_ASSUME_NONNULL_BEGIN
 ///   - registers every element with an "id" in owner's elementById table
 ///   - binds elements with data-outlet="<ivar>" to owner's ivars (KVC)
 ///   - binds elements with data-action="<selector>:" to owner's IBActions
+///
+/// Elements: div, label/span/p, h1–h6, button, input (text/checkbox/radio),
+/// img, and <table> (an NSTableView in an NSScrollView; th = column
+/// prototypes, td rows = static data, or data-datasource/data-delegate to
+/// feed it from the owner).
 @interface AKParser : NSObject
 
 /// Parse |html| (must be well-formed XML-compatible HTML).

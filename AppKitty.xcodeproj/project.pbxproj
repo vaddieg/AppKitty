@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		B00000000000000000000 /* AKParser.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000001 /* AKParser.m */; };
 		B00000000000000000001 /* AKStyle.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000003 /* AKStyle.m */; };
+		B00000000000000000008 /* AKTable.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000013 /* AKTable.m */; };
 		B00000000000000000002 /* NSViewController+AppKitty.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000005 /* NSViewController+AppKitty.m */; };
 		B00000000000000000003 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000006 /* main.m */; };
 		B00000000000000000004 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000008 /* AppDelegate.m */; };
@@ -48,6 +49,8 @@
 		F0000000000000000000F /* AppKittyTest.app */ = {isa = PBXFileReference; lastKnownFileType = wrapper.application; path = AppKittyTest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00000000000000000010 /* web.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = web.html; sourceTree = "<group>"; };
 		F00000000000000000011 /* flex.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = flex.html; sourceTree = "<group>"; };
+		F00000000000000000012 /* AKTable.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AKTable.h; sourceTree = "<group>"; };
+		F00000000000000000013 /* AKTable.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AKTable.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -102,6 +105,8 @@
 				F00000000000000000001 /* AKParser.m */,
 				F00000000000000000002 /* AKStyle.h */,
 				F00000000000000000003 /* AKStyle.m */,
+				F00000000000000000012 /* AKTable.h */,
+				F00000000000000000013 /* AKTable.m */,
 				F00000000000000000004 /* NSViewController+AppKitty.h */,
 				F00000000000000000005 /* NSViewController+AppKitty.m */,
 			);
@@ -229,6 +234,7 @@
 			files = (
 				B00000000000000000000 /* AKParser.m in Sources */,
 				B00000000000000000001 /* AKStyle.m in Sources */,
+				B00000000000000000008 /* AKTable.m in Sources */,
 				B00000000000000000002 /* NSViewController+AppKitty.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

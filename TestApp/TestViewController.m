@@ -58,4 +58,46 @@
     NSLog(@"AppKitty Test: emailEdited: '%@'", email);
 }
 
+#pragma mark - NSTableView (dynamic table: data-datasource / data-delegate)
+
+// Owner-fed rows for liveTable (regionTable keeps its own HTML-backed source).
+- (NSArray<NSArray<NSString *> *> *)ak_liveBuilds {
+    return @[
+        @[@"#1042", @"Passing", @"2 min ago"],
+        @[@"#1041", @"Failing", @"1 h ago"],
+        @[@"#1040", @"Passing", @"3 h ago"],
+        @[@"#1039", @"Passed", @"yesterday"],
+    ];
+}
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    if (tableView != self.liveTable) return 0;
+    return (NSInteger)[self ak_liveBuilds].count;
+}
+
+- (id)tableView:(NSTableView *)tableView
+    objectValueForTableColumn:(NSTableColumn *)tableColumn
+                        row:(NSInteger)row {
+    if (tableView != self.liveTable) return @"";
+    NSArray<NSString *> *r = [self ak_liveBuilds][row];
+    NSInteger idx = 0;
+    NSArray<NSTableColumn *> *cols = tableView.tableColumns;
+    for (NSInteger i = 0; i < (NSInteger)cols.count; i++) {
+        if (cols[i] == tableColumn) { idx = i; break; }
+    }
+    return idx < (NSInteger)r.count ? r[idx] : @"";
+}
+
+- (void)tableViewSelectionDidChange:(NSNotification *)notification {
+    if (notification.object != self.liveTable) return;
+    NSInteger row = self.liveTable.selectedRow;
+    if (row < 0) {
+        self.statusLabel.stringValue = @"Build selection cleared.";
+        return;
+    }
+    NSArray<NSString *> *r = [self ak_liveBuilds][row];
+    self.statusLabel.stringValue = [NSString stringWithFormat:@"Selected %@ — %@ (%@)", r[0], r[1], r[2]];
+    NSLog(@"AppKitty Test: tableViewSelectionDidChange: row %ld %@", (long)row, r);
+}
+
 @end

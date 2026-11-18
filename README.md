@@ -11,7 +11,9 @@ no re-layout code.
 
 **Implemented**
 - View construction: `div`→`NSBox`, `label`/`span`/`p`→`NSTextField`,
-  `button`→`NSButton`, `input` (text/checkbox/radio), `img`, `h1`–`h6`.
+  `button`→`NSButton`, `input` (text/checkbox/radio), `img`, `h1`–`h6`,
+  `table`→`NSTableView` (in an `NSScrollView`, XIB-style) with
+  `th` column prototypes and static or owner-fed rows (see Tables below).
 - CSS: colors, fonts, box model (padding/margin/border), `border-radius`,
   `linear-gradient`/`radial-gradient`, text alignment; tag / `.class` / `#id`
   and descendant selectors (`.nav button`); inline `style="…"` (wins).
@@ -21,7 +23,9 @@ no re-layout code.
 - Window fit: autoresizing masks only (no Auto Layout, no re-layout on
   resize); `body { min-width/min-height }` → `ak_minimumContentSize`.
 - Bindings: `data-outlet` (KVC) and `data-action` (target/action; buttons on
-  click, `<input type=text>` on end-of-editing); `id` → `ak_elementById`.
+  click, `<input type=text>` on end-of-editing); `id` → `ak_elementById`;
+  tables additionally take boolean `data-datasource` / `data-delegate`
+  bindings that point the table's dataSource/delegate at the owner.
 - Diagnostics: log unsupported elements and `data-action` selectors the owner
   doesn't implement.
 
@@ -31,8 +35,9 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
 **Not yet implemented**
 - `flex-wrap`, per-item `flex-grow`/`flex-shrink` factors, `flex-basis`,
   `row-reverse`/`column-reverse`.
-- Tables, forms beyond simple inputs, `:hover`/pseudo-states, external
-  `@import` stylesheets.
+- View-based (custom cell views) tables — current tables are cell-based;
+  forms beyond simple inputs; `:hover`/pseudo-states; external `@import`
+  stylesheets.
 
 ## Layout
 
@@ -49,6 +54,13 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `button` → `NSButton`
     - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`
     - `img` → `NSImageView` (loads relative to the HTML file's directory)
+    - `table` → `NSTableView` inside an `NSScrollView` (exactly as a XIB
+      pairs them): `th` cells define the columns (title, font, color, width);
+      `td` rows are captured as static data; boolean `data-datasource` /
+      `data-delegate` attributes point the table's dataSource/delegate at the
+      owner (dynamic mode); without them an internal `AKTableDataSource`
+      feeds the table from the HTML rows (static mode). The table's `id` and
+      `data-outlet` resolve to the `NSTableView` itself.
     - registers `id="..."` elements in the owner's `elementById` table
     - binds `data-outlet="ivar"` to the owner's ivars/properties (KVC)
     - binds `data-action="selector:"` to the owner as target/action
@@ -66,6 +78,8 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
       overflows shrinks its widest wrappable label, which reflows to the
       measured wrapped height (mirroring how a browser reflows text in a flex
       row).
+    - `AKTable.{h,m}` — `AKTableDataSource`, the `NSTableViewDataSource`
+    that feeds a table from its captured HTML rows (static mode).
   - `NSViewController+AppKitty.{h,m}` — category with
     `initWithHTMLFile:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`
     and a `view` override so `vc.view` serves the HTML-built hierarchy
@@ -89,10 +103,38 @@ The app prints the built hierarchy, the `elementById` table and the root frame
 to the log. Clicking **Start!** updates the status label from the name field
 and checkbox state; **Close** closes the window via `closeWindow:`.
 
+## Tables
+
+```html
+<table data-outlet="regionTable">
+  <tr><th>Region</th><th>Uptime</th></tr>
+  <tr><td>us-east</td><td>99.98%</td></tr>
+  <!-- …more rows… -->
+</table>
+```
+
+- `<table>` becomes an `NSTableView` wrapped in an `NSScrollView` (the same
+  pairing as a XIB). It is block-level, takes the container's available width,
+  and reserves a default height (header + N rows, clamped 120–240 px) that
+  CSS `height` can override; it resizes via autoresizing masks, no re-layout.
+- `<th>` cells become the column prototypes: title text, plus `font`/`color`/
+  `width` from the cell's CSS (e.g. `th { font-weight: bold; }` and
+  `<th style="width: 70px;">`).
+- **Static mode** (no `data-datasource`): the `<td>` rows feed the table
+  through an internal `AKTableDataSource` — the owner never implements a
+  data source.
+- **Dynamic mode**: add the boolean attributes `data-datasource` and/or
+  `data-delegate`; AppKitty then sets `tableView.dataSource` / `.delegate`
+  to the owner, which implements `numberOfRowsInTableView:` and
+  `tableView:objectValueForTableColumn:row:` (and delegate callbacks such as
+  `tableViewSelectionDidChange:`).
+- `data-outlet` and `id` on the `<table>` resolve to the `NSTableView` inside
+  the scroll view (the wrapper is just the XIB-style container).
+
 ## Notes / PoC scope
 
 - Binding attributes use the unified, HTML5-valid names `data-outlet` /
-  `data-action`.
+  `data-action` (plus the table-only `data-datasource` / `data-delegate`).
 - Minimum window size: declare `body { min-width: 480px; min-height: 400px; }`
   in the HTML and adopt it via `window.contentMinSize = vc.ak_minimumContentSize;`
   (the parser also lays the document out at `min-width` when no explicit
