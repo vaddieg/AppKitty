@@ -45,6 +45,8 @@ NSString * const AKErrorDomain = @"AppKitty";
 @property (nonatomic, copy) NSArray<NSString *> *classes;
 @property (nonatomic, strong) NSMutableString *text;
 @property (nonatomic, assign) BOOL isStyleTag;
+@property (nonatomic, assign) BOOL skip;           // display: none — subtree ignored
+@property (nonatomic, assign) NSUInteger listCounter;  // <ol> item count
 // <table> state (present on the table's ctx while it is open).
 @property (nonatomic, strong) NSTableView *tableView;
 @property (nonatomic, strong) NSMutableArray<NSString *> *header;
@@ -72,6 +74,35 @@ NSString * const AKErrorDomain = @"AppKitty";
 - (void)layout {
     [super layout];
     if (self.contentView) self.contentView.frame = self.bounds;
+}
+@end
+
+#pragma mark - Hover cursor (cursor: pointer)
+
+/// NSTrackingArea owner that pushes the pointing hand while the mouse is
+/// over its view. Kept alive by an associated object on the view.
+@interface AKHoverCursor : NSObject
+@property (nonatomic, weak) NSView *view;
+@end
+@implementation AKHoverCursor
+- (void)mouseEntered:(NSEvent *)event {
+    [[NSCursor pointingHandCursor] push];
+}
+- (void)mouseExited:(NSEvent *)event {
+    [[NSCursor pointingHandCursor] pop];
+}
+@end
+
+#pragma mark - href fallback (<a href="..."> without data-action)
+
+@interface AKLinkTarget : NSObject
+@property (nonatomic, copy) NSString *urlString;
+- (void)open:(id)sender;
+@end
+@implementation AKLinkTarget
+- (void)open:(id)sender {
+    NSURL *url = [NSURL URLWithString:self.urlString];
+    if (url) [[NSWorkspace sharedWorkspace] openURL:url];
 }
 @end
 
@@ -126,7 +157,9 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
                                                        [NSString stringWithFormat:@"Cannot read HTML file: %@", path]}];
         return nil;
     }
-    self.baseURLString = [NSString stringWithUTF8String:[full fileSystemRepresentation]];
+    // The directory the document lives in — relative resource refs are
+    // resolved against it (storing the file path would yield "web.html/bg.svg").
+    self.baseURLString = [full stringByDeletingLastPathComponent];
     return [self ak_loadHTMLString:[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding]
                              owner:owner
                              error:error];
@@ -192,6 +225,13 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     NSString *tag = name.lowercaseString;
     AKCtx *top = self.stack.lastObject;
 
+    // Inside a display:none subtree: keep the stack balanced, do nothing.
+    if (top.skip) {
+        AKCtx *ctx = [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
+        ctx.skip = YES;
+        return;
+    }
+
     if ([tag isEqualToString:@"style"]) {
         AKCtx *ctx = [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
         ctx.isStyleTag = YES;
@@ -200,7 +240,8 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 
     // Structural tags: transparent pass-through containers.
     if ([tag isEqualToString:@"html"] || [tag isEqualToString:@"head"] || [tag isEqualToString:@"form"] ||
-        [tag isEqualToString:@"title"] || [tag isEqualToString:@"meta"] || [tag isEqualToString:@"link"]) {
+        [tag isEqualToString:@"title"] || [tag isEqualToString:@"meta"] || [tag isEqualToString:@"link"] ||
+        [tag isEqualToString:@"ul"] || [tag isEqualToString:@"ol"] || [tag isEqualToString:@"option"]) {
         [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
         return;
     }
@@ -211,6 +252,13 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
                                     filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF != ''"]];
     AKStyle *style = [self ak_resolveStyle:tag id:eid classes:classes] ?: [AKStyle new];
     [style ak_mergeFrom:[AKStyle ak_styleFromInlineCSS:attributes[@"style"]]];
+
+    // display: none — no view, and the whole subtree is skipped below.
+    if (style.displayNone) {
+        AKCtx *ctx = [self ak_pushCtx:tag host:top.host style:style classes:classes];
+        ctx.skip = YES;
+        return;
+    }
 
     if ([tag isEqualToString:@"body"]) {
         self.rootView = [self ak_makeContainer:style withBorder:(style.borderWidth > 0 || style.backgroundColor != nil)];
@@ -276,6 +324,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 
 - (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)string {
     AKCtx *ctx = self.stack.lastObject;
+    if (ctx.skip) return;
     if (ctx.isStyleTag) {
         [self.cssBuffer appendString:string];
     } else {
@@ -302,23 +351,59 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     NSString *trimmed = [ctx.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (trimmed.length == 0) return;
 
+    // <option> — append the item to the nearest open <select>.
+    if ([tag isEqualToString:@"option"]) {
+        for (NSUInteger k = self.stack.count; k-- > 0; ) {
+            AKCtx *anc = self.stack[k];
+            if (![anc.tag isEqualToString:@"select"]) continue;
+            if ([anc.host isKindOfClass:NSPopUpButton.class]) {
+                [(NSPopUpButton *)anc.host addItemWithTitle:trimmed];
+            }
+            return;
+        }
+        return;
+    }
+
+    // <li> — bullet (ul) or running number (ol) from the nearest list.
+    NSString *listPrefix = nil;
+    if ([tag isEqualToString:@"li"]) {
+        for (NSUInteger k = self.stack.count; k-- > 0; ) {
+            AKCtx *anc = self.stack[k];
+            if ([anc.tag isEqualToString:@"ol"]) {
+                anc.listCounter += 1;
+                listPrefix = [NSString stringWithFormat:@"%lu.  ", (unsigned long)anc.listCounter];
+                break;
+            }
+            if ([anc.tag isEqualToString:@"ul"]) {
+                listPrefix = @"\u2022  ";
+                break;
+            }
+        }
+    }
+
+    // <pre> — keep internal whitespace/newlines; only trim the edges.
+    NSString *text = [tag isEqualToString:@"pre"]
+        ? [ctx.text stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet]
+        : trimmed;
+    if (listPrefix.length > 0) text = [listPrefix stringByAppendingString:text];
+
     NSView *view = ctx.host;
     if ([view isKindOfClass:NSTextField.class] && !((NSTextField *)view).editable) {
         NSTextField *tf = (NSTextField *)view;
-        if (tf.stringValue.length == 0) tf.stringValue = trimmed;
+        if (tf.stringValue.length == 0) [self ak_setLabelText:tf text:text style:ctx.style];
     } else if ([view isKindOfClass:NSButton.class]) {
         NSButton *b = (NSButton *)view;
         if (b.title.length == 0) b.title = trimmed;
         [self ak_applyButtonTitleColor:b];
     } else if ([view isKindOfClass:NSBox.class]) {
         // Text content of a block: render as a label child.
-        NSTextField *label = [self ak_makeLabel:trimmed style:ctx.style];
+        NSTextField *label = [self ak_makeLabel:text style:ctx.style];
         NSBox *box = (NSBox *)view;
         if (![box.contentView isKindOfClass:AKFlippedView.class]) box.contentView = [AKFlippedView new];
         [box.contentView addSubview:label positioned:NSWindowAbove relativeTo:nil];
     } else if ([view isKindOfClass:AKFlippedView.class]) {
         // Text of an unknown inline tag (b, i, …) under a generic content host.
-        NSTextField *label = [self ak_makeLabel:trimmed style:ctx.style];
+        NSTextField *label = [self ak_makeLabel:text style:ctx.style];
         [view addSubview:label positioned:NSWindowAbove relativeTo:nil];
     }
 }
@@ -391,18 +476,56 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         @{ @"h1": @24, @"h2": @22, @"h3": @20, @"h4": @18, @"h5": @16, @"h6": @14 };
     NSNumber *heading = headingSizes[tag];
     if (heading || [tag isEqualToString:@"p"] ||
-        [@[@"label", @"span", @"b", @"strong", @"i", @"em"] containsObject:tag]) {
+        [@[@"label", @"span", @"b", @"strong", @"i", @"em", @"li", @"pre", @"code"] containsObject:tag]) {
         if (heading) {
             if (!s.hasFontSize) { s.fontSize = heading.doubleValue; s.hasFontSize = YES; }
             s.bold = YES;
         }
         if ([tag isEqualToString:@"b"] || [tag isEqualToString:@"strong"]) s.bold = YES;
         if ([tag isEqualToString:@"i"] || [tag isEqualToString:@"em"]) s.italic = YES;
+        if ([tag isEqualToString:@"pre"] || [tag isEqualToString:@"code"]) s.monospace = YES;
         NSTextField *label = [self ak_makeLabel:@"" style:s];
-        if (heading || [tag isEqualToString:@"p"]) {
+        if (heading || [tag isEqualToString:@"p"] || [tag isEqualToString:@"li"] || [tag isEqualToString:@"pre"]) {
             objc_setAssociatedObject(label, kAKBlockViewKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         return label;
+    }
+
+    if ([tag isEqualToString:@"a"]) {
+        NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:NULL];
+        b.bordered = NO;
+        // Default link appearance — CSS `color` / `text-decoration` still win.
+        if (!s.textColor) s.textColor = [NSColor colorWithRed:0.04 green:0.52 blue:1.0 alpha:1.0];
+        s.textDecorationUnderline = YES;
+        s.cursorPointer = YES;
+        return b;
+    }
+
+    if ([tag isEqualToString:@"hr"]) {
+        if (!s.hasHeight) { s.height = 1; s.hasHeight = YES; }
+        if (!s.backgroundColor) s.backgroundColor = [NSColor colorWithWhite:0.82 alpha:1.0];
+        NSBox *line = (NSBox *)[self ak_makeContainer:s withBorder:NO];
+        objc_setAssociatedObject(line, kAKBlockViewKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return line;
+    }
+
+    if ([tag isEqualToString:@"textarea"]) {
+        NSTextField *tf = [NSTextField new];
+        tf.editable = YES;
+        tf.selectable = YES;
+        tf.bezeled = YES;
+        tf.bezelStyle = NSTextFieldSquareBezel;
+        tf.cell.wraps = YES;
+        if (a[@"placeholder"].length > 0) tf.placeholderString = a[@"placeholder"];
+        if (!s.hasHeight) { s.height = 72; s.hasHeight = YES; }
+        objc_setAssociatedObject(tf, kAKBlockViewKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return tf;
+    }
+
+    if ([tag isEqualToString:@"select"]) {
+        NSPopUpButton *p = [NSPopUpButton new];
+        p.pullsDown = NO;
+        return p;
     }
 
     if ([tag isEqualToString:@"button"]) {
@@ -474,6 +597,21 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     content.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     box.contentView = content;
     return box;
+}
+
+/// Set a label's text, honoring text-decoration: underline (which needs an
+/// attributed string — plain stringValue can't carry the underline).
+- (void)ak_setLabelText:(NSTextField *)tf text:(NSString *)text style:(AKStyle *)s {
+    if (s.textDecorationUnderline && text.length > 0) {
+        NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
+        NSFont *font = [s ak_font];
+        if (font) attrs[NSFontAttributeName] = font;
+        attrs[NSForegroundColorAttributeName] = s.textColor ?: [NSColor labelColor];
+        attrs[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleSingle);
+        tf.attributedStringValue = [[NSAttributedString alloc] initWithString:text attributes:attrs];
+    } else {
+        tf.stringValue = text;
+    }
 }
 
 - (NSTextField *)ak_makeLabel:(NSString *)text style:(AKStyle *)style {
@@ -575,6 +713,10 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
             tf.bezeled = YES;
             tf.bezelStyle = NSTextFieldSquareBezel;
         }
+        if (s.whiteSpaceNowrap && !tf.editable) {
+            tf.cell.wraps = NO;
+            tf.usesSingleLineMode = YES;
+        }
     }
     if ([v isKindOfClass:NSButton.class]) {
         NSButton *b = (NSButton *)v;
@@ -595,12 +737,30 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         }
     }
     // Appearance: background image, gradient background (CAGradientLayer),
-    // and rounded corners.
+    // rounded corners, and the pointing-hand hover cursor.
     if (s.backgroundImageSrc.length > 0) [self ak_applyBackgroundImage:s toView:v];
     if (s.hasGradient) [self ak_applyGradient:s toView:v];
     if (s.borderRadius > 0) [self ak_applyCornerRadius:s toView:v];
+    if (s.cursorPointer) [self ak_applyPointerCursor:v];
 
     objc_setAssociatedObject(v, (__bridge const void *)kAKStyleKey, s, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static const void *kAKHoverKey = &kAKHoverKey;
+static const void *kAKLinkKey = &kAKLinkKey;
+
+- (void)ak_applyPointerCursor:(NSView *)v {
+    if (objc_getAssociatedObject(v, kAKHoverKey)) return;
+    AKHoverCursor *hc = [AKHoverCursor new];
+    hc.view = v;
+    NSTrackingArea *ta = [[NSTrackingArea alloc] initWithRect:v.bounds
+                                                      options:(NSTrackingMouseEnteredAndExited |
+                                                              NSTrackingActiveInKeyWindow |
+                                                              NSTrackingInVisibleRect)
+                                                        owner:hc
+                                                     userInfo:nil];
+    [v addTrackingArea:ta];
+    objc_setAssociatedObject(v, kAKHoverKey, hc, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (NSView *)ak_gradientTarget:(NSView *)v {
@@ -687,6 +847,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     attrs[NSForegroundColorAttributeName] = s.textColor;
     NSFont *font = [s ak_font];
     if (font) attrs[NSFontAttributeName] = font;
+    if (s.textDecorationUnderline) attrs[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleSingle);
     b.attributedTitle = [[NSAttributedString alloc] initWithString:b.title attributes:attrs];
 }
 
@@ -842,20 +1003,32 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
 
     NSString *action = a[@"data-action"];
+    BOOL bound = NO;
     if (action.length > 0) {
         SEL sel = NSSelectorFromString(action);
-        if (![self.owner respondsToSelector:sel]) {
+        if ([self.owner respondsToSelector:sel]) {
+            if ([v isKindOfClass:NSControl.class]) {
+                ((NSControl *)v).target = self.owner;
+                ((NSControl *)v).action = sel;
+                bound = YES;
+            } else {
+                NSLog(@"AppKitty: action='%@' on <%@> is not bindable (only controls are supported)",
+                      action, NSStringFromClass([v class]));
+            }
+        } else {
             NSLog(@"AppKitty: action='%@' is not implemented by %@ — the control will do nothing on click",
                   action, NSStringFromClass([self.owner class]));
-            return;
         }
-        if ([v isKindOfClass:NSControl.class]) {
-            ((NSControl *)v).target = self.owner;
-            ((NSControl *)v).action = sel;
-        } else {
-            NSLog(@"AppKitty: action='%@' on <%@> is not bindable (only controls are supported)",
-                  action, NSStringFromClass([v class]));
-        }
+    }
+
+    // <a href="..."> (or any control with an href) without a bound action:
+    // open the URL in the default browser.
+    if (!bound && a[@"href"].length > 0 && [v isKindOfClass:NSControl.class]) {
+        AKLinkTarget *lt = [AKLinkTarget new];
+        lt.urlString = a[@"href"];
+        ((NSControl *)v).target = lt;
+        ((NSControl *)v).action = @selector(open:);
+        objc_setAssociatedObject(v, kAKLinkKey, lt, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 
@@ -886,6 +1059,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         }
         NSSize fit = child.frame.size;
         CGFloat w = cs.hasWidth ? cs.width : fit.width;
+        if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
         CGFloat h = cs.hasHeight ? cs.height
                                  : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
         if ([child isKindOfClass:NSImageView.class]) {
@@ -957,11 +1131,13 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
     if ([child isKindOfClass:NSBox.class]) {
         CGFloat w = cs.hasWidth ? cs.width : MAX(0, contentW - cs.marginLeft - cs.marginRight);
+        if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
         child.frameSize = NSMakeSize(w, 0);
         NSView *chost = [self ak_contentHost:child];
         CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
         CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
         h += (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        h = MAX(h, cs.hasHeight ? cs.height : 0);  // explicit height wins (e.g. <hr>)
         child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }
@@ -972,15 +1148,19 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     // Labels are block-level: start at the container's available
     // width (minus margins) so the WidthSizable mask can then shrink
     // or grow them purely via autoresizing — no re-layout needed.
-    BOOL isLabel = [child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable];
+    // (Editable fields marked block-level — <textarea> — count as labels.)
+    BOOL isLabel = [child isKindOfClass:NSTextField.class]
+        && (![(NSTextField *)child isEditable] || objc_getAssociatedObject(child, kAKBlockViewKey));
     CGFloat w;
     if (cs.hasWidth) w = cs.width;
+    else if (isLabel && cs.whiteSpaceNowrap) w = MAX(10, fit.width);  // natural width, no wrap
     else if (isLabel) w = MAX(10, contentW - cs.marginLeft - cs.marginRight);
     else w = cs.positionAbsolute ? fit.width : MIN(fit.width, MAX(10, contentW - cs.marginLeft - cs.marginRight));
+    if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
     CGFloat h;
     if (cs.hasHeight) h = cs.height;
     else h = MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
-    if (isLabel && !cs.hasHeight) {
+    if (isLabel && !cs.hasHeight && !cs.whiteSpaceNowrap) {
         // Wrapped height: let the cell measure itself at the target width.
         NSSize need = [((NSTextField *)child).cell
                        cellSizeForBounds:NSMakeRect(0, 0, w, CGFLOAT_MAX)];
@@ -1021,6 +1201,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
     NSSize fit = child.frame.size;
     CGFloat w = cs.hasWidth ? cs.width : fit.width;
+    if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
     CGFloat h = cs.hasHeight ? cs.height
                              : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
     if ([child isKindOfClass:NSImageView.class]) {
@@ -1145,7 +1326,8 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     for (NSView *child in [host subviews]) {
         AKStyle *cs = [self ak_styleOf:child];
         if (!cs) { [sizes addObject:[NSNull null]]; [natural addObject:@(NO)]; continue; }
-        BOOL label = [child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable];
+        BOOL label = [child isKindOfClass:NSTextField.class]
+            && (![(NSTextField *)child isEditable] || objc_getAssociatedObject(child, kAKBlockViewKey));
         BOOL shrink = label && (align == AKAlignCenter || align == AKAlignFlexEnd);
         NSSize sz = shrink
             ? [self ak_measureRowItem:child cs:cs contentWidth:contentW fixedAncestor:fixed]
@@ -1188,7 +1370,9 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         NSSize sz = [(NSValue *)entry sizeValue];
         AKStyle *cs = [self ak_styleOf:child];
         BOOL block = [child isKindOfClass:NSBox.class] ||
-                     ([child isKindOfClass:NSTextField.class] && ![(NSTextField *)child isEditable] && !isNatural);
+                     ([child isKindOfClass:NSTextField.class]
+                      && (![(NSTextField *)child isEditable] || objc_getAssociatedObject(child, kAKBlockViewKey))
+                      && !isNatural);
         CGFloat x;
         if (block || align == AKAlignFlexStart) {
             x = s.paddingLeft + (cs.marginLeft > 0 ? cs.marginLeft : 0);

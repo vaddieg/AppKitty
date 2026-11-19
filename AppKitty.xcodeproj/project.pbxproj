@@ -18,6 +18,7 @@
 		B00000000000000000007 /* icon.png in Resources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000C /* icon.png */; };
 		B0000000000000000000B /* flex.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000011 /* flex.html */; };
 		B000000000000000000A /* web.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000010 /* web.html */; };
+		B00000000000000000020 /* bg.svg in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000020 /* bg.svg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +51,7 @@
 		F00000000000000000010 /* web.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = web.html; sourceTree = "<group>"; };
 		F00000000000000000011 /* flex.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = flex.html; sourceTree = "<group>"; };
 		F00000000000000000012 /* AKTable.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AKTable.h; sourceTree = "<group>"; };
+		F00000000000000000020 /* bg.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = bg.svg; sourceTree = "<group>"; };
 		F00000000000000000013 /* AKTable.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AKTable.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -133,6 +135,7 @@
 				F0000000000000000000B /* pivot.html */,
 				F00000000000000000010 /* web.html */,
 				F0000000000000000000C /* icon.png */,
+				F00000000000000000020 /* bg.svg */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -222,6 +225,7 @@
 				B00000000000000000006 /* pivot.html in Resources */,
 				B000000000000000000A /* web.html in Resources */,
 				B00000000000000000007 /* icon.png in Resources */,
+				B00000000000000000020 /* bg.svg in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

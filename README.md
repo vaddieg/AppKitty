@@ -53,6 +53,15 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `label`/`span`/`p` → non-editable `NSTextField`
     - `button` → `NSButton`
     - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`
+    - `a` → borderless `NSButton` (link color + underline by default;
+      `data-action` binds to the owner, `href="…"` opens in the default browser,
+      hover shows the pointing hand)
+    - `select` / `option` → `NSPopUpButton` with items
+    - `textarea` → wrapping editable `NSTextField` (default height 72px,
+      `placeholder` supported)
+    - `ul` / `ol` / `li` → labels with a bullet or running number prefix
+    - `pre` / `code` → monospaced (Menlo) labels; `pre` keeps newlines
+    - `hr` → a 1px divider line
     - `img` → `NSImageView` (loads from the bundle, an absolute path, or
       relative to the HTML file; PNG/PDF/**SVG**/TIFF/ICNS — NSImage decodes
       SVG natively)
@@ -71,6 +80,9 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `background-image: url(...)` / `background: url(...)` → an `NSImageView`
       pinned behind the container's content (stretched to fill, like
       `background-size: 100% 100%`); the file is resolved exactly like `<img>`
+    - `display: none` — the element and its whole subtree are skipped
+    - `cursor: pointer` — pointing-hand cursor on hover (NSTrackingArea)
+    - `text-decoration: underline`, `white-space: nowrap`, `max-width`
     - `border` + `border-radius` → drawn on the container's `CALayer`
       (`borderWidth`/`borderColor`/`cornerRadius`), so the border follows the
       rounded corners; the `NSBox` cell only supplies the solid fill, clipped by

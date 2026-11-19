@@ -137,6 +137,12 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     if (o.hasHeight) { self.hasHeight = YES; self.height = o.height; }
     if (o.hasMinWidth) { self.hasMinWidth = YES; self.minWidth = o.minWidth; }
     if (o.hasMinHeight) { self.hasMinHeight = YES; self.minHeight = o.minHeight; }
+    if (o.hasMaxWidth) { self.hasMaxWidth = YES; self.maxWidth = o.maxWidth; }
+    if (o.displayNone) self.displayNone = YES;
+    if (o.textDecorationUnderline) self.textDecorationUnderline = YES;
+    if (o.cursorPointer) self.cursorPointer = YES;
+    if (o.whiteSpaceNowrap) self.whiteSpaceNowrap = YES;
+    if (o.monospace) self.monospace = YES;
     if (o.isFlex) self.isFlex = YES;
     if (o.flexDirectionColumn) self.flexDirectionColumn = YES;
     if (o.hasJustifyContent) { self.hasJustifyContent = YES; self.justifyContent = o.justifyContent; }
@@ -161,6 +167,10 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     NSFont *font;
     if (self.fontFamily) {
         font = [NSFont fontWithName:self.fontFamily size:self.fontSize];
+    }
+    if (self.monospace && !font) {
+        font = [NSFont fontWithName:@"Menlo" size:self.fontSize]
+             ?: [NSFont userFixedPitchFontOfSize:self.fontSize];
     }
     if (!font) {
         font = self.bold ? [NSFont boldSystemFontOfSize:self.fontSize]
@@ -277,7 +287,14 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             @"height":         ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) { s.hasHeight = YES; s.height = len; } },
             @"min-width":      ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) { s.hasMinWidth = YES; s.minWidth = len; } },
             @"min-height":     ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) { s.hasMinHeight = YES; s.minHeight = len; } },
-            @"display":        ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v isEqualToString:@"flex"]) s.isFlex = YES; },
+            @"max-width":      ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen && len > 0) { s.hasMaxWidth = YES; s.maxWidth = len; } },
+            @"display":        ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                if ([v isEqualToString:@"flex"]) s.isFlex = YES;
+                else if ([v isEqualToString:@"none"]) s.displayNone = YES;
+            },
+            @"text-decoration":^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"underline"]) s.textDecorationUnderline = YES; },
+            @"cursor":         ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"pointer"]) s.cursorPointer = YES; },
+            @"white-space":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"nowrap"]) s.whiteSpaceNowrap = YES; },
             @"flex-direction": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v hasPrefix:@"column"]) s.flexDirectionColumn = YES; },
             @"justify-content":^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
                 // List order matches the AKJustifyContent enum order.

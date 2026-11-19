@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Low-contrast backdrop for the body area: slightly brighter than the
+     top bars (#1e293b/#334155) and the footer (#0f172a/#475569). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="800" viewBox="0 0 640 800">
+  <rect width="640" height="800" fill="#2a3450"/>
+  <circle cx="560" cy="110" r="190" fill="#2f3a58"/>
+  <circle cx="60" cy="660" r="230" fill="#2e3956"/>
+  <ellipse cx="640" cy="740" rx="280" ry="170" fill="#2d3854"/>
+  <ellipse cx="0" cy="140" rx="210" ry="130" fill="#2d3854"/>
+  <path d="M0 420 L640 340 L640 372 L0 452 Z" fill="#2c3653"/>
+</svg>

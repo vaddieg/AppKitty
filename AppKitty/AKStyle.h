@@ -55,6 +55,15 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 @property (nonatomic, assign) CGFloat minWidth;
 @property (nonatomic, assign) BOOL hasMinHeight;
 @property (nonatomic, assign) CGFloat minHeight;
+@property (nonatomic, assign) BOOL hasMaxWidth;
+@property (nonatomic, assign) CGFloat maxWidth;
+
+// Misc display
+@property (nonatomic, assign) BOOL displayNone;          // display: none — element and subtree are skipped
+@property (nonatomic, assign) BOOL textDecorationUnderline; // text-decoration: underline
+@property (nonatomic, assign) BOOL cursorPointer;        // cursor: pointer — pointing hand on hover
+@property (nonatomic, assign) BOOL whiteSpaceNowrap;     // white-space: nowrap — single line, natural width
+@property (nonatomic, assign) BOOL monospace;            // <pre>/<code> — monospaced face
 
 // Padding / margins
 @property (nonatomic, assign) CGFloat paddingTop;

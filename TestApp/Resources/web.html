@@ -4,7 +4,9 @@
     <title>AppKitty — Web Page Demo</title>
     <style>
       body {
-        background-color: #f4f4f7;
+        background-color: #2a3450;   /* fallback if the SVG fails to load */
+        background-image: url(bg.svg);  /* low-contrast backdrop, slightly
+                                           brighter than the top/bottom bars */
         font-family: "Helvetica Neue";
         margin: 0;
         min-width: 640px;   /* adopted as window.contentMinSize */
@@ -85,11 +87,11 @@
       h1 {
         font-size: 22px;
         font-weight: bold;
-        color: #0f172a;
+        color: #f8fafc;  /* light: sits directly on the dark body backdrop */
         margin: 4px 0 8px 0;
       }
       .lead {
-        color: #475569;
+        color: #b8c4dd;   /* light: sits directly on the dark body backdrop */
         margin-bottom: 10px;
       }
       .panel {
@@ -199,6 +201,27 @@
             <img src="icon.png" width="40" height="40" />
             <label>Icons load from the bundle. Buttons stay fixed while text wraps.</label>
           </div>
+        </div>
+
+        <div class="panel">
+          <label class="panel-title">More elements</label>
+          <hr />
+          <a href="https://developer.apple.com/documentation/appkit">AppKitty docs (opens in the browser)</a>
+          <div class="row">
+            <label>Region:</label>
+            <select data-outlet="regionSelect">
+              <option>us-east-1</option>
+              <option>eu-west-1</option>
+              <option>ap-southeast-2</option>
+            </select>
+            <textarea class="field" style="width: 200px; height: 44px;"
+                      placeholder="Release notes…"></textarea>
+          </div>
+          <ul>
+            <li>Bullets come from &lt;ul&gt; / &lt;ol&gt; / &lt;li&gt;.</li>
+            <li>Hover the link above for the pointing hand.</li>
+          </ul>
+          <label class="panel-note">select, textarea, hr, a, lists — all mapped to AppKit controls.</label>
         </div>
 
         <div class="panel">
