@@ -39,6 +39,18 @@ extern const void *const AKElementByIdKey;
 /// attached to the owner. Zero size when the document declares none.
 extern const void *const AKMinContentSizeKey;
 
+/// Associated-object key under which a `^(void)` re-layout block is attached
+/// to the root view. -[NSViewController(AppKitty) ak_relayout] installs the
+/// block and runs the standard layout pass (needsLayout + layoutSubtreeIfNeeded);
+/// AKBox.layout consumes it, re-running the HTML layout for the current size.
+extern const void *const AKRelayoutBlockKey;
+
+/// Re-run the HTML layout pass for |root|'s CURRENT size: recompute wrapped
+/// label heights, flex rows, container heights, and set the root's final
+/// height. Called by the category's ak_relayout (via the layout hook) — apps
+/// normally don't call this directly.
+- (void)ak_relayoutRoot:(NSView *)root;
+
 @end
 
 NS_ASSUME_NONNULL_END

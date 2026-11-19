@@ -25,6 +25,18 @@ NS_ASSUME_NONNULL_BEGIN
 ///     window.contentMinSize = controller.ak_minimumContentSize;
 - (NSSize)ak_minimumContentSize;
 
+/// Re-run the HTML layout pass for the root view's CURRENT size.
+///
+/// The initial layout is computed once at parse time; afterwards, window
+/// resizes are absorbed by autoresizing masks (widths stretch, text re-wraps,
+/// but container heights are not recomputed). Call this when you want the
+/// page re-measured at its present width — e.g. from windowDidResize: — and
+/// the root (or its scroll-document) height is reset to fit the content.
+///
+/// Implemented through the standard NSView layout pass: the re-layout runs
+/// inside AKBox.layout, triggered via needsLayout + layoutSubtreeIfNeeded.
+- (void)ak_relayout;
+
 @end
 
 NS_ASSUME_NONNULL_END

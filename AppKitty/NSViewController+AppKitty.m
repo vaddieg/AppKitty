@@ -53,6 +53,8 @@ const void *const AKMinContentSizeKey = (__bridge const void *)_AKMinContentSize
 
 #pragma mark - Loading
 
+static const void *kAKParserKey = &kAKParserKey;
+
 - (NSView *)ak_loadHTMLResource:(NSString *)resourceName {
     NSString *name = resourceName, *type = nil;
     NSRange dot = [resourceName rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
@@ -72,17 +74,23 @@ const void *const AKMinContentSizeKey = (__bridge const void *)_AKMinContentSize
 }
 
 - (NSView *)ak_loadHTMLFile:(NSString *)path {
-    NSView *view = [[AKParser new] ak_loadHTMLFile:path owner:self error:NULL];
+    AKParser *parser = [AKParser new];
+    NSView *view = [parser ak_loadHTMLFile:path owner:self error:NULL];
     if (view) {
         objc_setAssociatedObject(self, (__bridge const void *)kAKRootViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Kept for -ak_relayout (the re-layout pass needs the parser's
+        // layout machinery and the per-view styles).
+        objc_setAssociatedObject(self, kAKParserKey, parser, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return view;
 }
 
 - (NSView *)ak_loadHTMLString:(NSString *)html {
-    NSView *view = [[AKParser new] ak_loadHTML:html owner:self error:NULL];
+    AKParser *parser = [AKParser new];
+    NSView *view = [parser ak_loadHTML:html owner:self error:NULL];
     if (view) {
         objc_setAssociatedObject(self, (__bridge const void *)kAKRootViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(self, kAKParserKey, parser, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return view;
 }
@@ -106,6 +114,27 @@ const void *const AKMinContentSizeKey = (__bridge const void *)_AKMinContentSize
 - (NSSize)ak_minimumContentSize {
     NSValue *v = (NSValue *)objc_getAssociatedObject(self, AKMinContentSizeKey);
     return v ? [v sizeValue] : NSZeroSize;
+}
+
+- (void)ak_relayout {
+    NSView *root = [self ak_rootView];
+    if (!root) return;
+    // A scrollable page: the re-layout target is the scroll document.
+    if ([root isKindOfClass:NSScrollView.class]) root = ((NSScrollView *)root).documentView;
+    if (!root) return;
+    AKParser *parser = (AKParser *)objc_getAssociatedObject(self, kAKParserKey);
+    if (!parser) return;
+
+    // Weak capture: the block lives on the view tree, which the parser also
+    // retains (elementById) — a strong capture would be a permanent cycle.
+    __weak AKParser *wp = parser;
+    objc_setAssociatedObject(root, AKRelayoutBlockKey, ^{
+        if (wp) [wp ak_relayoutRoot:root];
+    }, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    // Run the standard AppKit layout pass; AKBox.layout consumes the block.
+    root.needsLayout = YES;
+    [root layoutSubtreeIfNeeded];
 }
 
 #pragma mark - View override

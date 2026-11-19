@@ -74,6 +74,15 @@ NSString * const AKErrorDomain = @"AppKitty";
 - (void)layout {
     [super layout];
     if (self.contentView) self.contentView.frame = self.bounds;
+    // Explicit re-layout requested (see -[NSViewController(AppKitty) ak_relayout]):
+    // the block re-runs the HTML layout pass for the box's current size.
+    // Consumed here so ordinary window-resize layout passes never re-layout.
+    // (Only ak_relayout ever installs a block under this key.)
+    id block = objc_getAssociatedObject(self, AKRelayoutBlockKey);
+    if (block) {
+        objc_setAssociatedObject(self, AKRelayoutBlockKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        ((void (^)(void))block)();
+    }
 }
 @end
 
@@ -156,6 +165,8 @@ NSString * const AKErrorDomain = @"AppKitty";
 @end
 
 static const void *kAKPendingMaskKey = &kAKPendingMaskKey;
+
+const void *const AKRelayoutBlockKey = &AKRelayoutBlockKey;
 
 /// Block-level views (p, h1–h6, …) are marked with this flag so the flow
 /// direction matches HTML: a container with a block child flows vertically;
@@ -1489,6 +1500,25 @@ static const void *kAKLinkKey = &kAKLinkKey;
 }
 
 #pragma mark - Autoresizing (applied once, after the tree is final-sized)
+
+/// Re-layout pass for the current root size: re-measure everything (wrapped
+/// label heights, flex rows, container heights) and reset the root's height.
+/// The autoresizing masks are re-asserted so later window resizes delta from
+/// the new frames, exactly as after the initial layout.
+- (void)ak_relayoutRoot:(NSView *)root {
+    if (![root isKindOfClass:NSBox.class]) return;
+    AKStyle *rs = [self ak_styleOf:root];
+    if (!rs) return;
+    [self.pendingMaskViews removeAllObjects];
+    CGFloat rootW = MAX(10.0, root.frame.size.width);
+    CGFloat contentW = rootW - rs.paddingLeft - rs.paddingRight;
+    NSView *host = [self ak_contentHost:root];
+    CGFloat h = [self ak_layoutHost:host style:rs contentWidth:contentW fixedAncestor:NO];
+    if (rs.borderWidth > 0) h += 2 * rs.borderWidth;
+    root.frame = NSMakeRect(root.frame.origin.x, root.frame.origin.y, rootW, h);
+    [self ak_applyPendingMasks];
+    [self ak_syncGradientLayersIn:root];
+}
 
 - (void)ak_applyPendingMasks {
     for (NSView *v in self.pendingMaskViews) {

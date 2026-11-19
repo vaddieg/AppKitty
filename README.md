@@ -21,7 +21,14 @@ no re-layout code.
   (`display:flex`, `flex-direction`, `justify-content`, `align-items`, `gap`)
   with flex-row text shrink/wrap on overflow.
 - Window fit: autoresizing masks only (no Auto Layout, no re-layout on
-  resize); `body { min-width/min-height }` → `ak_minimumContentSize`.
+  resize); `body { min-width/min-height }` → `ak_minimumContentSize`;
+  `overflow-y: scroll` on the body → the page is the document of a
+  width-pinned `NSScrollView` (vertical scroller).
+- Re-layout: `-[NSViewController(AppKitty) ak_relayout]` re-runs the HTML
+  layout pass at the page's current width (wrapped heights, flex rows,
+  container heights, document height). Runs inside the standard NSView layout
+  pass (`AKBox.layout`, via `needsLayout` + `layoutSubtreeIfNeeded`). The
+  test app calls it from `windowDidResize:`.
 - Bindings: `data-outlet` (KVC) and `data-action` (target/action; buttons on
   click, `<input type=text>` on end-of-editing); `id` → `ak_elementById`;
   tables additionally take boolean `data-datasource` / `data-delegate`
@@ -102,8 +109,10 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `AKTable.{h,m}` — `AKTableDataSource`, the `NSTableViewDataSource`
     that feeds a table from its captured HTML rows (static mode).
   - `NSViewController+AppKitty.{h,m}` — category with
-    `initWithHTMLFile:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`
-    and a `view` override so `vc.view` serves the HTML-built hierarchy
+    `initWithHTMLFile:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`,
+    `ak_minimumContentSize` and `ak_relayout` (explicit re-layout of the page
+    at its current size, run through the standard NSView layout pass), plus a
+    `view` override so `vc.view` serves the HTML-built hierarchy
     (original implementation preserved and used as fallback).
 
 - `TestApp/` — demo app ("AppKitty Pilot")
