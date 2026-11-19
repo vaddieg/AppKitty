@@ -83,7 +83,9 @@ NSString * const AKErrorDomain = @"AppKitty";
 /// width. A WidthSizable autoresizing mask can't do it: the mask is
 /// delta-based, so adopting the scroll view (frame 0 → window size) applies
 /// the whole width as a delta and doubles the document. Pin it explicitly.
-@interface AKScrollContainer : NSScrollView @end
+@interface AKScrollContainer : NSScrollView
+@property (nonatomic, assign) BOOL pinnedInitialTop;
+@end
 @implementation AKScrollContainer
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize {
     [super resizeSubviewsWithOldSize:oldSize];
@@ -91,6 +93,18 @@ NSString * const AKErrorDomain = @"AppKitty";
     CGFloat w = self.contentView.frame.size.width;
     if (doc && w > 0 && ABS(doc.frame.size.width - w) > 0.5) {
         doc.frame = NSMakeRect(0, 0, w, doc.frame.size.height);
+    }
+    // First real size (window adoption): make the viewport show the TOP of
+    // the page. The document is not flipped, and a fresh scroll view rests
+    // at its (0,0) corner — which is the BOTTOM of the content.
+    if (!self.pinnedInitialTop && w > 0 && doc) {
+        self.pinnedInitialTop = YES;
+        NSRect vis = self.contentView.bounds;
+        if (doc.frame.size.height > vis.size.height) {
+            NSRect top = NSMakeRect(0, doc.frame.size.height - vis.size.height,
+                                    vis.size.width, vis.size.height);
+            [doc scrollRectToVisible:top];
+        }
     }
 }
 @end
