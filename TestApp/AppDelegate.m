@@ -26,7 +26,6 @@
                                                    defer:NO];
     self.window.contentMinSize = minSize;
     self.window.title = @"AppKitty Pilot";
-    self.window.delegate = self;
     self.window.contentViewController = vc;
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
@@ -63,14 +62,5 @@
     return YES;
 }
 
-#pragma mark - NSWindowDelegate
-
-// Explicit re-layout: the initial layout was computed at parse time and window
-// resizes are absorbed by autoresizing masks; asking the controller to re-run
-// the HTML layout pass re-measures wrapped text and container heights against
-// the window's current width (the scroll document grows/shrinks to match).
-- (void)windowDidResize:(NSNotification *)notification {
-    [self.controller ak_relayout];
-}
 
 @end
