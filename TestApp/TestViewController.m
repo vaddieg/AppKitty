@@ -1,4 +1,5 @@
 #import "TestViewController.h"
+#import "NSViewController+AppKitty.h"
 
 @implementation TestViewController
 
@@ -20,8 +21,9 @@
 }
 
 - (IBAction)navHome:(id)sender {
-    NSLog(@"AppKitty Test: navHome: from %@", sender);
-    self.statusLabel.stringValue = @"Home page (stub).";
+    NSLog(@"AppKitty Test: navHome: from %@ — re-laying out at current size", sender);
+    [self ak_relayout];
+    self.statusLabel.stringValue = @"Home page (re-laid out at current width).";
 }
 
 - (IBAction)navDocs:(id)sender {
