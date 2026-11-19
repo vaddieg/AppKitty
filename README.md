@@ -83,6 +83,10 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `display: none` — the element and its whole subtree are skipped
     - `cursor: pointer` — pointing-hand cursor on hover (NSTrackingArea)
     - `text-decoration: underline`, `white-space: nowrap`, `max-width`
+    - `overflow-y: scroll` (or `overflow: scroll|auto`) on `body` — the page
+      becomes the document of an `NSScrollView` (`AKScrollContainer`): the
+      window shows a viewport, the full content scrolls vertically, and the
+      document width is pinned to the viewport on every resize
     - `border` + `border-radius` → drawn on the container's `CALayer`
       (`borderWidth`/`borderColor`/`cornerRadius`), so the border follows the
       rounded corners; the `NSBox` cell only supplies the solid fill, clipped by

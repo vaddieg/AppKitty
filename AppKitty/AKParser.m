@@ -77,6 +77,24 @@ NSString * const AKErrorDomain = @"AppKitty";
 }
 @end
 
+#pragma mark - Scroll container (overflow-y: scroll)
+
+/// The document of an overflow-scrolling page must track the viewport
+/// width. A WidthSizable autoresizing mask can't do it: the mask is
+/// delta-based, so adopting the scroll view (frame 0 → window size) applies
+/// the whole width as a delta and doubles the document. Pin it explicitly.
+@interface AKScrollContainer : NSScrollView @end
+@implementation AKScrollContainer
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize {
+    [super resizeSubviewsWithOldSize:oldSize];
+    NSView *doc = self.documentView;
+    CGFloat w = self.contentView.frame.size.width;
+    if (doc && w > 0 && ABS(doc.frame.size.width - w) > 0.5) {
+        doc.frame = NSMakeRect(0, 0, w, doc.frame.size.height);
+    }
+}
+@end
+
 #pragma mark - Hover cursor (cursor: pointer)
 
 /// NSTrackingArea owner that pushes the pointing hand while the mouse is
@@ -434,6 +452,21 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
                                 rs.hasMinHeight ? rs.minHeight : 0);
         objc_setAssociatedObject(self.owner, AKMinContentSizeKey,
                                  [NSValue valueWithSize:min], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    // overflow(-y): scroll — the page becomes the document of an
+    // NSScrollView: the window shows a viewport, the full content scrolls.
+    // The document stretches with the window width (inner masks still apply)
+    // but keeps its full height, so only the vertical scroller is offered.
+    if (rs.overflowScrollY) {
+        NSScrollView *sv = [AKScrollContainer new];
+        sv.hasVerticalScroller = YES;
+        sv.hasHorizontalScroller = NO;
+        sv.borderType = NSNoBorder;
+        root.autoresizingMask = NSViewWidthSizable;
+        sv.documentView = root;
+        self.rootView = sv;
+        return;
     }
     self.rootView = root;
 }

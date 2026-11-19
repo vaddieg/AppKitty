@@ -59,6 +59,7 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 @property (nonatomic, assign) CGFloat maxWidth;
 
 // Misc display
+@property (nonatomic, assign) BOOL overflowScrollY;      // overflow(-y): scroll|auto — the page scrolls vertically
 @property (nonatomic, assign) BOOL displayNone;          // display: none — element and subtree are skipped
 @property (nonatomic, assign) BOOL textDecorationUnderline; // text-decoration: underline
 @property (nonatomic, assign) BOOL cursorPointer;        // cursor: pointer — pointing hand on hover

@@ -138,6 +138,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     if (o.hasMinWidth) { self.hasMinWidth = YES; self.minWidth = o.minWidth; }
     if (o.hasMinHeight) { self.hasMinHeight = YES; self.minHeight = o.minHeight; }
     if (o.hasMaxWidth) { self.hasMaxWidth = YES; self.maxWidth = o.maxWidth; }
+    if (o.overflowScrollY) self.overflowScrollY = YES;
     if (o.displayNone) self.displayNone = YES;
     if (o.textDecorationUnderline) self.textDecorationUnderline = YES;
     if (o.cursorPointer) self.cursorPointer = YES;
@@ -291,6 +292,14 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             @"display":        ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
                 if ([v isEqualToString:@"flex"]) s.isFlex = YES;
                 else if ([v isEqualToString:@"none"]) s.displayNone = YES;
+            },
+            // "scroll" and "auto" both give a vertical scroller (we can't
+            // cheaply detect overflow for auto); "hidden" is ignored.
+            @"overflow":       ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                if ([v containsString:@"scroll"] || [v containsString:@"auto"]) s.overflowScrollY = YES;
+            },
+            @"overflow-y":     ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                if ([v containsString:@"scroll"] || [v containsString:@"auto"]) s.overflowScrollY = YES;
             },
             @"text-decoration":^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"underline"]) s.textDecorationUnderline = YES; },
             @"cursor":         ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"pointer"]) s.cursorPointer = YES; },
