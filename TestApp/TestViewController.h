@@ -16,12 +16,20 @@ NS_ASSUME_NONNULL_BEGIN
 @property (weak) IBOutlet NSTextField *statusLabel;
 @property (weak) IBOutlet NSTableView *regionTable;  // static: rows from web.html
 @property (weak) IBOutlet NSTableView *liveTable;    // dynamic: owner-fed
+@property (weak) IBOutlet NSTextField *modernStatus; // modern.html status line
 
 - (IBAction)navHome:(id)sender;
 - (IBAction)navDocs:(id)sender;
 - (IBAction)navPricing:(id)sender;
 - (IBAction)signUp:(id)sender;
 - (IBAction)subscribe:(id)sender;
+- (IBAction)navModern:(id)sender;      // web.html -> modern.html (same window)
+
+// Actions used by modern.html (its owner is a fresh TestViewController):
+- (IBAction)backToPilot:(id)sender;    // modern.html -> web.html
+- (IBAction)modernGetStarted:(id)sender;
+- (IBAction)modernDocs:(id)sender;
+- (IBAction)modernToggle:(id)sender;
 - (IBAction)emailEdited:(id)sender;  // <input> action: fires when editing ends
 
 @end

@@ -5,7 +5,10 @@
 @implementation AppDelegate
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
-    TestViewController *vc = [[TestViewController alloc] initWithHTML:@"web"];
+    // Temporary vision-verification hook: AK_SNAPSHOT=/path.png [AK_PAGE=web|modern]
+    const char *pageEnv = getenv("AK_PAGE");
+    NSString *initialPage = pageEnv ? [NSString stringWithUTF8String:pageEnv] : @"web";
+    TestViewController *vc = [[TestViewController alloc] initWithHTML:initialPage];
     if (!vc.view) {
         NSLog(@"AppKitty Test: failed to build view from HTML");
         [NSApp terminate:nil];
@@ -29,6 +32,21 @@
     self.window.contentViewController = vc;
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
+
+    if (getenv("AK_SNAPSHOT")) {
+        NSString *out = [NSString stringWithUTF8String:getenv("AK_SNAPSHOT")];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NSView *content = self.window.contentView;
+            NSBitmapImageRep *rep = [content bitmapImageRepForCachingDisplayInRect:content.bounds];
+            [content cacheDisplayInRect:content.bounds toBitmapImageRep:rep];
+            NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+            [png writeToFile:out atomically:YES];
+            NSLog(@"AppKitty Test: snapshot written to %@ (%@)", out, png.length ? @"ok" : @"EMPTY");
+            [NSApp terminate:nil];
+        });
+        return;
+    }
 
     // Runtime probe: dump the built view hierarchy for comparison with expectations.
     NSLog(@"AppKitty Test: elementById table = %@", [vc ak_elementById]);

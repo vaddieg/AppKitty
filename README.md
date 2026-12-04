@@ -117,10 +117,20 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
 
 - `TestApp/` — demo app ("AppKitty Pilot")
   - `TestViewController` declares `IBOutlet` ivars + `IBAction`s exactly as it
-    would for a XIB; they are wired purely from `pivot.html`.
-  - `pivot.html` — sample document with a `<style>` block, cards, an input,
-    a checkbox, buttons (`action="onStart:"` / `action="closeWindow:"`) and an
-    `img` with `width`/`height` attributes.
+    would for a XIB; they are wired purely from the HTML.
+  - `web.html` — the pilot page: nav bar, two-column flex layout, static and
+    dynamic tables, inputs, status label.
+  - `modern.html` — a modern-dashboard page built from HTML/CSS alone: a
+    135° gradient hero card, pill badges, stat cards with progress bars (two
+    nested `<div>`s), toggle rows and circular avatars (`img` +
+    `border-radius`). No layout code — the style block plus the markup are
+    the whole implementation.
+  - Page switching: the **Modern** button in `web.html` (and the **← Pilot
+    page** button in `modern.html`) load the other page into the same window.
+    The entire navigation is one small action — build a fresh controller with
+    `initWithHTML:` and set `window.contentViewController` to it; the page's
+    `body { min-width; min-height }` re-sizes the window
+    (`-[TestViewController ak_showPage:]` is the whole mechanism).
 
 ## Build & run
 
@@ -130,8 +140,8 @@ open build/Debug/AppKittyTest.app
 ```
 
 The app prints the built hierarchy, the `elementById` table and the root frame
-to the log. Clicking **Start!** updates the status label from the name field
-and checkbox state; **Close** closes the window via `closeWindow:`.
+to the log. On the pilot page, typing in the email field and clicking **Subscribe** updates the status label; the **Modern** button swaps the window
+to the modern dashboard, and **← Pilot page** switches back.
 
 ## Tables
 

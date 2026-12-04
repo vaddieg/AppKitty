@@ -60,6 +60,61 @@
     NSLog(@"AppKitty Test: emailEdited: '%@'", email);
 }
 
+#pragma mark - Page switching (web.html <-> modern.html)
+
+/// The whole "navigation" is: build a new HTML page into a fresh controller
+/// (one line) and swap it into the window's contentViewController.
+/// The page's body { min-width; min-height } sizes the window — no other
+/// window/layout code.
+- (void)ak_showPage:(NSString *)resourceName {
+    TestViewController *next = [[TestViewController alloc] initWithHTML:resourceName];
+    if (!next.view) {
+        NSLog(@"AppKitty Test: failed to build page '%@'", resourceName);
+        return;
+    }
+    NSWindow *window = self.view.window;
+    NSSize minSize = next.ak_minimumContentSize;
+    NSSize content = next.view.frame.size;
+    NSSize target = NSMakeSize(MAX(minSize.width, content.width),
+                               MAX(minSize.height, content.height));
+    window.contentMinSize = minSize;
+    [window setContentSize:target];
+    [window setContentView:nil];          // detach the current controller's view
+    window.contentViewController = next;  // adopt the new HTML-built view
+    NSLog(@"AppKitty Test: switched to page '%@' (min %@, content %@)",
+          resourceName, NSStringFromSize(minSize), NSStringFromSize(content));
+}
+
+- (IBAction)navModern:(id)sender {
+    [self ak_showPage:@"modern"];
+}
+
+- (IBAction)backToPilot:(id)sender {
+    [self ak_showPage:@"web"];
+}
+
+#pragma mark - modern.html actions
+
+- (IBAction)modernGetStarted:(id)sender {
+    self.modernStatus.stringValue = @"Project created — the button bound to this action, from HTML.";
+    NSLog(@"AppKitty Test: modernGetStarted: from %@", sender);
+}
+
+- (IBAction)modernDocs:(id)sender {
+    self.modernStatus.stringValue = @"Docs (stub) — a second action on the same page.";
+}
+
+// <input> target/action: sender is the checkbox; read its state as usual.
+- (IBAction)modernToggle:(id)sender {
+    NSButton *check = (NSButton *)sender;
+    // id="betaCheck" was registered in the owner's elementById table by the
+    // parser, so the sender can be identified without any extra code.
+    NSString *name = [self ak_viewForId:@"betaCheck"] == check ? @"Beta features" : @"Setting";
+    self.modernStatus.stringValue =
+        [NSString stringWithFormat:@"%@: %@", name,
+         check.state == NSControlStateValueOn ? @"on" : @"off"];
+}
+
 #pragma mark - NSTableView (dynamic table: data-datasource / data-delegate)
 
 // Owner-fed rows for liveTable (regionTable keeps its own HTML-backed source).
