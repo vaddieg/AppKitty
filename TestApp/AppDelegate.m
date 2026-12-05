@@ -7,11 +7,9 @@
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     // App-wide stylesheets, applied to every page parsed from here on:
-    //  - the initial Dark palette (the Light/Dark toggle swaps this sheet)
-    //  - a tiny tweak proving the registry API (re-register to change it).
-    NSString *dark = [NSString stringWithContentsOfFile:[[NSBundle mainBundle] pathForResource:@"theme-dark" ofType:@"css"]
-                                               encoding:NSUTF8StringEncoding error:NULL];
-    if (dark.length > 0) [AKStyleRegistry.sharedRegistry registerCSS:dark named:@"mode"];
+    // the default palette is baked into theme.css (so pages also render
+    // standalone in a browser); the Light/Dark switch registers/removes the
+    // overriding "mode" sheet. This tiny sheet proves the registry API.
     [AKStyleRegistry.sharedRegistry registerCSS:@".brand { font-style: italic; }"
                                           named:@"pilot-tweaks"];
 

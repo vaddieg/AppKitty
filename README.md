@@ -165,54 +165,50 @@ AK_PAGE=modern AK_SNAPSHOT=/tmp/modern.png AppKittyTest.app/Contents/MacOS/AppKi
 
 ## Shared stylesheets & Light/Dark mode
 
-Application views normally follow one design, so styles can live in one place:
+Application views normally follow one design, so styles can live in one place —
+and the pages stay **standalone-renderable**: `theme.css` carries the full
+default (dark) palette, so opening a page directly in a browser shows the
+styled dark UI (registry sheets are AppKitty-only).
 
 ```html
 <head>
-  <!-- Shared structure, resolved like <img src> (bundle → absolute →
-       document-relative) and applied before the page's own rules -->
+  <!-- structure + default (dark) palette; renders standalone in a browser -->
   <link rel="stylesheet" href="theme.css" />
   <style>
-    /* page-specific STRUCTURE — colors win over theme.css at equal
-       specificity */
+    /* page-specific STRUCTURE */
   </style>
 </head>
 ```
 
-**Separation used by the demo:** `theme.css` + each page's `<style>` hold
-structure only (sizes, fonts, flex, radii, paddings); every color lives in
-the app-wide `"mode"` sheet (`theme-light.css` / `theme-dark.css`), scoped
-per page with the `body` classes (`.page-web …`, `.page-modern …`). The
-Light/Dark buttons are therefore a two-line swap:
+**Two registry tiers** (`AKStyleRegistry` in `AKStyle.h`):
 
 ```objc
-[AKStyleRegistry.sharedRegistry registerCSS:lightCss named:@"mode"];  // same name = replace
-[self ak_relayout];  // now re-styles the whole tree, then re-layouts
-```
-
-`ak_relayout` is a full refresh: it re-parses the merged CSS
-(registry sheets → `<link>`/`<style>` → inline), re-resolves every element
-from the metadata recorded at parse time, re-applies the styles and re-runs
-the layout pass. Structural CSS (`display:none`, `overflow`,
-`min-width/min-height`) is not re-evaluated — it describes how the tree was
-built.
-
-Registry API (`AKStyleRegistry` in `AKStyle.h`):
-
-```objc
+// before page CSS — the page wins at equal specificity (defaults, tweaks):
 [AKStyleRegistry.sharedRegistry registerCSS:@".brand { font-style: italic; }"
                                       named:@"pilot-tweaks"];
+// after page CSS — wins over the page (theme swaps like Light mode):
+[AKStyleRegistry.sharedRegistry registerCSS:lightCss named:@"mode" overridingPageCSS:YES];
 ```
 
-- Sheets are keyed by name; re-registering a name replaces the sheet (a
-  runtime theme swap) and takes effect on the next parse **or** the next
-  `ak_relayout` of an already-built page.
-- Cascade order: registry sheets → `<link>` stylesheets and `<style>` blocks
-  in document order → inline `style="…"` (inline always wins).
+- Cascade order: default registry sheets → `<link>`/`<style>` in document
+  order → overriding registry sheets → inline `style="…"` (inline always wins).
+- Sheets are keyed by name; re-registering replaces the sheet. Changes take
+  effect on the next parse **or** the next `ak_relayout` of a built page
+  (`ak_relayout` re-parses the merged CSS, re-resolves every element from the
+  metadata recorded at parse time, re-applies and re-layouts; structural CSS
+  — `display:none`, `overflow`, `min-width/min-height` — is not re-evaluated).
+- `background-image: none` clears an image inherited from an earlier sheet
+  (needed when a light palette must drop a dark texture).
+
+**Light/Dark in the demo:** dark is the baked-in `theme.css` default, so the
+switch is: dark = `removeSheetNamed:@"mode"`, light = register
+`theme-light.css` as the overriding `"mode"` sheet, then `ak_relayout`.
+The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
+
 - Specificity is approximate (as everywhere else in AppKitty): rules are
   merged in stream order, so a descendant selector like `.nav button` can
   beat a plain class from an earlier sheet — use a more specific selector
-  (`.nav .btn-primary`) or repeat the rule in the page's own `<style>`.
+  (`.nav .btn-primary`) or repeat the rule later in the cascade.
 
 ## Tables
 

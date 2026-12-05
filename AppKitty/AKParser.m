@@ -461,11 +461,17 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 /// on the next refresh without re-parsing the HTML).
 - (void)ak_sheetChanged {
     NSMutableString *full = [NSMutableString string];
+    // Tier 1: default registry sheets (the page's rules win over these).
     for (NSString *name in AKStyleRegistry.sharedRegistry.sheetNames) {
         NSString *css = [AKStyleRegistry.sharedRegistry cssNamed:name];
         if (css.length > 0) [full appendFormat:@"\n/* %@ */\n%@", name, css];
     }
     if (self.pageCSS.length > 0) [full appendString:self.pageCSS];
+    // Tier 2: overriding registry sheets (theme swaps — these win over the page).
+    for (NSString *name in AKStyleRegistry.sharedRegistry.overridingSheetNames) {
+        NSString *css = [AKStyleRegistry.sharedRegistry cssNamed:name];
+        if (css.length > 0) [full appendFormat:@"\n/* %@ */\n%@", name, css];
+    }
     self.cssBuffer = full;
     self.sheet = full.length > 0 ? [[AKStylesheet alloc] initWithCSS:full] : nil;
 }

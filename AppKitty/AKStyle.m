@@ -344,6 +344,9 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             @"background":     background,
             @"background-color": background,
             @"background-image": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
+                // `background-image: none` clears an image inherited from an
+                // earlier sheet (empty src = "explicitly no image").
+                if ([v.lowercaseString isEqualToString:@"none"]) { s.backgroundImageSrc = @""; return; }
                 NSString *src = ak_url(v);
                 if (src) s.backgroundImageSrc = src;
                 else [AKStyle ak_parseGradient:v into:s];
@@ -528,7 +531,8 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
 
 @interface AKStyleRegistry ()
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *sheets;
-@property (nonatomic, strong) NSMutableArray<NSString *> *order;
+@property (nonatomic, strong) NSMutableArray<NSString *> *order;            // before page CSS
+@property (nonatomic, strong) NSMutableArray<NSString *> *overridingOrder;  // after page CSS
 @end
 
 @implementation AKStyleRegistry
@@ -545,13 +549,22 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
     if (self) {
         _sheets = [NSMutableDictionary dictionary];
         _order = [NSMutableArray array];
+        _overridingOrder = [NSMutableArray array];
     }
     return self;
 }
 
 - (void)registerCSS:(NSString *)css named:(NSString *)name {
+    [self registerCSS:css named:name overridingPageCSS:NO];
+}
+
+- (void)registerCSS:(NSString *)css named:(NSString *)name overridingPageCSS:(BOOL)overriding {
     @synchronized (self) {
-        if (![self.order containsObject:name]) [self.order addObject:name];
+        // Re-registering moves the sheet between tiers.
+        [self.order removeObject:name];
+        [self.overridingOrder removeObject:name];
+        NSMutableArray *tier = overriding ? self.overridingOrder : self.order;
+        [tier addObject:name];
         self.sheets[name] = css ?: @"";
     }
 }
@@ -564,11 +577,16 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
     @synchronized (self) {
         [self.sheets removeObjectForKey:name];
         [self.order removeObject:name];
+        [self.overridingOrder removeObject:name];
     }
 }
 
 - (NSArray<NSString *> *)sheetNames {
     @synchronized (self) { return [self.order copy]; }
+}
+
+- (NSArray<NSString *> *)overridingSheetNames {
+    @synchronized (self) { return [self.overridingOrder copy]; }
 }
 
 @end

@@ -71,27 +71,32 @@ static BOOL sDarkMode = YES;
 
 #pragma mark - Light / Dark mode
 
-/// Swap the app-wide "mode" sheet and re-apply: re-register the other
-/// palette under the same name, then ak_relayout (which now re-styles the
-/// whole tree from the current sheets before re-laying it out).
-/// The sender is the role="switch" control (NSSwitch): ON = dark.
+/// Swap the app-wide "mode" sheet and re-apply. Dark is the default palette
+/// baked into theme.css (so the pages also render standalone in a browser):
+/// dark mode = no override sheet; light mode = theme-light.css registered as
+/// an OVERRIDING sheet (applied after the page/theme CSS, so it wins).
+/// ak_relayout re-styles the whole tree from the current sheets, then
+/// re-layouts.
 - (IBAction)toggleMode:(id)sender {
     if (sender) {
         // NSControl doesn't declare -state (NSButton/NSSwitch do); KVC covers both.
         sDarkMode = [[sender valueForKey:@"state"] integerValue] == NSControlStateValueOn;
     }
-    NSString *file = sDarkMode ? @"theme-dark" : @"theme-light";
-    NSString *path = [[NSBundle mainBundle] pathForResource:file ofType:@"css"];
-    NSString *css = path ? [NSString stringWithContentsOfFile:path
-                                                     encoding:NSUTF8StringEncoding
-                                                        error:NULL]
-                        : nil;
-    if (css.length == 0) {
-        sDarkMode = !sDarkMode;  // roll back; nothing changed
-        NSLog(@"AppKitty Test: mode sheet '%@.css' not found", file);
-        return;
+    if (sDarkMode) {
+        [AKStyleRegistry.sharedRegistry removeSheetNamed:@"mode"];  // theme.css = dark default
+    } else {
+        NSString *path = [[NSBundle mainBundle] pathForResource:@"theme-light" ofType:@"css"];
+        NSString *css = path ? [NSString stringWithContentsOfFile:path
+                                                         encoding:NSUTF8StringEncoding
+                                                            error:NULL]
+                            : nil;
+        if (css.length == 0) {
+            sDarkMode = !sDarkMode;  // roll back; nothing changed
+            NSLog(@"AppKitty Test: mode sheet 'theme-light.css' not found");
+            return;
+        }
+        [AKStyleRegistry.sharedRegistry registerCSS:css named:@"mode" overridingPageCSS:YES];
     }
-    [AKStyleRegistry.sharedRegistry registerCSS:css named:@"mode"];
     [self ak_relayout];
 
     NSString *msg = [NSString stringWithFormat:@"%@ palette applied — one sheet swap + ak_relayout.",

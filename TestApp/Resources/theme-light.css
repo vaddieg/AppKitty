@@ -14,7 +14,7 @@
 .page-web .mode-toggle label, .page-modern .mode-toggle label { color: #1e293b; }
 
 /* web.html */
-.page-web { background-color: #f1f5f9; }
+.page-web { background-color: #f1f5f9; background-image: none; }  /* drop the dark texture */
 .page-web .header { background: linear-gradient(90deg, #c7d2fe, #a5b4fc); }
 .page-web .brand { color: #1e1b4b; }
 .page-web .nav { background: linear-gradient(180deg, #e2e8f0, #cbd5e1); }

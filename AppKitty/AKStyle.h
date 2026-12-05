@@ -121,17 +121,26 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 @end
 
 /// App-wide stylesheet registry. Sheets registered here are applied to every
-/// page parsed afterwards, in registration order and *before* the page's own
-/// <style>/<link> rules — so a page always wins over a sheet at equal
-/// specificity. Re-registering a name replaces that sheet (runtime theme
-/// swap); pages already built are not restyled — the change takes effect on
-/// the next page load.
+/// page parsed afterwards — and to pages already built on the next
+/// -ak_restyleRoot:/ak_relayout. Re-registering a name replaces that sheet
+/// (runtime theme swap).
+///
+/// Two tiers:
+///  - default: applied BEFORE the page's own <link>/<style> rules, so the
+///    page wins at equal specificity (theme defaults, app tweaks);
+///  - overridingPageCSS: applied AFTER the page rules, so it wins over the
+///    page (theme swaps like Light mode — the page's own palette is the
+///    fallback when no override sheet is registered).
 @interface AKStyleRegistry : NSObject
 
 + (instancetype)sharedRegistry;
 
-/// Register (or replace, by |name|) a stylesheet from CSS text.
+/// Register (or replace, by |name|) a stylesheet from CSS text. Applies
+/// before the page's own CSS.
 - (void)registerCSS:(NSString *)css named:(NSString *)name;
+
+/// Same, but the sheet applies AFTER the page's own CSS (wins over it).
+- (void)registerCSS:(NSString *)css named:(NSString *)name overridingPageCSS:(BOOL)overriding;
 
 /// The CSS registered under |name|, or nil.
 - (nullable NSString *)cssNamed:(NSString *)name;
@@ -139,8 +148,9 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 /// Drop the sheet registered under |name|.
 - (void)removeSheetNamed:(NSString *)name;
 
-/// Registered sheet names, in registration order.
-@property (nonatomic, readonly) NSArray<NSString *> *sheetNames;
+/// Registered sheet names, in registration order, per tier.
+@property (nonatomic, readonly) NSArray<NSString *> *sheetNames;            // before page CSS
+@property (nonatomic, readonly) NSArray<NSString *> *overridingSheetNames;  // after page CSS
 
 @end
 
