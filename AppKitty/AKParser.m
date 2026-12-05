@@ -282,7 +282,17 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
 
     if (self.owner) {
-        objc_setAssociatedObject(self.owner, AKElementByIdKey, self.elementById, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // Merge into any table the owner already has: a page injected via
+        // -ak_loadHTML:intoView: parses with the same owner, and its ids
+        // must join the shell's table (not clobber it).
+        NSDictionary *existing = (NSDictionary *)objc_getAssociatedObject(self.owner, AKElementByIdKey);
+        if (existing.count > 0) {
+            NSMutableDictionary *merged = [existing mutableCopy];
+            [merged addEntriesFromDictionary:self.elementById];
+            objc_setAssociatedObject(self.owner, AKElementByIdKey, merged, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        } else {
+            objc_setAssociatedObject(self.owner, AKElementByIdKey, self.elementById, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
     }
     NSView *root = self.rootView ?: [self ak_makeContainer:[AKStyle new] withBorder:NO];
     return root;
@@ -1451,6 +1461,9 @@ static const void *kAKLinkKey = &kAKLinkKey;
         CGFloat innerW = w - cs.paddingLeft - cs.paddingRight;
         CGFloat h = [self ak_layoutHost:chost style:cs contentWidth:innerW fixedAncestor:(fixed || cs.hasWidth)];
         h += (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        // An explicit height wins (e.g. the app shell's fixed content column,
+        // which starts empty and gets pages injected into it later).
+        h = MAX(h, cs.hasHeight ? cs.height : 0);
         child.frameSize = NSMakeSize(w, h);
         return NSMakeSize(w, h);
     }

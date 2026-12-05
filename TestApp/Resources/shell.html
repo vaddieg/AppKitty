@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty — App Shell</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      /* Structure only — colors come from theme.css (.page-app scope).
+         The sidebar is a flex column; the content host is a fixed-size
+         column that screens get injected into (ak_loadHTML:intoView:). */
+      body { min-width: 640px; min-height: 560px; overflow-y: scroll; }
+      .app {
+        display: flex;
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .side {
+        width: 160px;
+        height: 560px;
+        padding: 14px 12px;
+      }
+      .side-brand { font-size: 16px; font-weight: bold; margin-bottom: 14px; }
+      .side button {
+        border-radius: 8px;
+        padding: 6px 12px;
+        margin-bottom: 6px;
+      }
+      .side-caption { font-size: 11px; margin-bottom: 6px; }
+      .side-sep { height: 1px; margin: 10px 0; }
+      .mode-toggle {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        margin: 6px 0;
+      }
+      .mode-toggle label { font-size: 12px; }
+      .content {
+        width: 480px;
+        height: 560px;
+      }
+    </style>
+  </head>
+  <body class="page-app">
+    <div class="app">
+      <div class="side">
+        <label class="side-brand">AppKitty</label>
+        <button type="button" data-action="navDashboard:">Dashboard</button>
+        <button type="button" data-action="navReports:">Reports</button>
+        <button type="button" data-action="navSettings:">Settings</button>
+        <div class="side-sep"></div>
+        <label class="side-caption">Examples</label>
+        <button type="button" data-action="showWeb:">Web demo</button>
+        <button type="button" data-action="showModern:">Modern demo</button>
+        <div class="mode-toggle">
+          <input type="checkbox" role="switch" id="modeSwitch" value="true" data-action="toggleMode:" />
+          <label>Dark</label>
+        </div>
+        <div class="side-sep"></div>
+        <button type="button" data-action="logout:">Log out</button>
+      </div>
+      <!-- Screens are injected here by ShowcaseViewController. -->
+      <div class="content" id="contentHost" data-outlet="contentHost"></div>
+    </div>
+  </body>
+</html>

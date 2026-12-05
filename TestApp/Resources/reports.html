@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty — Reports</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      /* Structure only — colors come from theme.css (.page-app scope). */
+      body { min-width: 480px; min-height: 560px; overflow-y: scroll; padding: 16px; }
+      h1 { font-size: 20px; font-weight: bold; margin: 0 0 4px 0; }
+      .lead { font-size: 12px; margin-bottom: 14px; }
+      .panel {
+        border-radius: 12px;
+        padding: 12px;
+      }
+      th { font-size: 12px; font-weight: bold; }
+      .panel-note { font-size: 11px; margin-top: 8px; font-style: italic; }
+    </style>
+  </head>
+  <body class="page-app page-reports">
+    <h1>Reports</h1>
+    <label class="lead">A static table — the rows come straight from the HTML.</label>
+
+    <div class="panel">
+      <table>
+        <tr>
+          <th style="width: 140px;">Name</th>
+          <th style="width: 110px;">Period</th>
+          <th>Status</th>
+        </tr>
+        <tr><td>Revenue</td><td>Q3 2026</td><td>Ready</td></tr>
+        <tr><td>Churn</td><td>Q3 2026</td><td>Draft</td></tr>
+        <tr><td>Retention</td><td>2026</td><td>Ready</td></tr>
+        <tr><td>Pipeline</td><td>Q4 2026</td><td>Draft</td></tr>
+        <tr><td>Cohorts</td><td>2026</td><td>Ready</td></tr>
+      </table>
+    </div>
+    <label class="panel-note">Click a row to select — NSTableView under the hood.</label>
+  </body>
+</html>

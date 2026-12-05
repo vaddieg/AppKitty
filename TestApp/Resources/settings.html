@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty — Settings</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      /* Structure only — colors come from theme.css (.page-app scope). */
+      body { min-width: 480px; min-height: 560px; overflow-y: scroll; padding: 16px; }
+      h1 { font-size: 20px; font-weight: bold; margin: 0 0 14px 0; }
+      .panel {
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 14px;
+      }
+      .panel-title { font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+      .toggle-row {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      .toggle-row label { font-size: 12px; }
+      .row {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        margin: 8px 0;
+      }
+      .row label { font-size: 12px; }
+      .field {
+        border-radius: 8px;
+        padding: 4px 8px;
+      }
+    </style>
+  </head>
+  <body class="page-app">
+    <h1>Settings</h1>
+
+    <div class="panel">
+      <label class="panel-title">Preferences</label>
+      <div class="toggle-row">
+        <input type="checkbox" value="true" />
+        <label>Email digests</label>
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" />
+        <label>Beta features</label>
+      </div>
+      <div class="toggle-row">
+        <input type="checkbox" value="true" />
+        <label>Autoupdate</label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <label class="panel-title">Workspace</label>
+      <div class="row">
+        <label>Region:</label>
+        <select>
+          <option>us-east-1</option>
+          <option>eu-west-1</option>
+          <option>ap-southeast-2</option>
+        </select>
+      </div>
+      <textarea class="field" placeholder="Release notes…" style="width: 280px; height: 48px;"></textarea>
+    </div>
+  </body>
+</html>

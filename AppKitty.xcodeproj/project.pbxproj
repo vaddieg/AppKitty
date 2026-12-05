@@ -21,6 +21,12 @@
 		B00000000000000000020 /* bg.svg in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000020 /* bg.svg */; };
 		B00000000000000000030 /* modern.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000030 /* modern.html */; };
 		B00000000000000000040 /* theme.css in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000040 /* theme.css */; };
+		B00000000000000000070 /* ShowcaseViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000071 /* ShowcaseViewController.m */; };
+		B00000000000000000072 /* login.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000072 /* login.html */; };
+		B00000000000000000073 /* shell.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000073 /* shell.html */; };
+		B00000000000000000074 /* dashboard.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000074 /* dashboard.html */; };
+		B00000000000000000075 /* reports.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000075 /* reports.html */; };
+		B00000000000000000076 /* settings.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000076 /* settings.html */; };
 		B00000000000000000060 /* theme-light.css in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000060 /* theme-light.css */; };
 /* End PBXBuildFile section */
 
@@ -54,6 +60,13 @@
 		F00000000000000000010 /* web.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = web.html; sourceTree = "<group>"; };
 		F00000000000000000030 /* modern.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = modern.html; sourceTree = "<group>"; };
 		F00000000000000000040 /* theme.css */ = {isa = PBXFileReference; lastKnownFileType = text; path = theme.css; sourceTree = "<group>"; };
+		F00000000000000000070 /* ShowcaseViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ShowcaseViewController.h; sourceTree = "<group>"; };
+		F00000000000000000071 /* ShowcaseViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ShowcaseViewController.m; sourceTree = "<group>"; };
+		F00000000000000000072 /* login.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = login.html; sourceTree = "<group>"; };
+		F00000000000000000073 /* shell.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = shell.html; sourceTree = "<group>"; };
+		F00000000000000000074 /* dashboard.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = dashboard.html; sourceTree = "<group>"; };
+		F00000000000000000075 /* reports.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = reports.html; sourceTree = "<group>"; };
+		F00000000000000000076 /* settings.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = settings.html; sourceTree = "<group>"; };
 		F00000000000000000060 /* theme-light.css */ = {isa = PBXFileReference; lastKnownFileType = text; path = theme-light.css; sourceTree = "<group>"; };
 		F00000000000000000011 /* flex.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = flex.html; sourceTree = "<group>"; };
 		F00000000000000000012 /* AKTable.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AKTable.h; sourceTree = "<group>"; };
@@ -128,6 +141,8 @@
 				F00000000000000000007 /* AppDelegate.h */,
 				F00000000000000000008 /* AppDelegate.m */,
 				F00000000000000000009 /* TestViewController.h */,
+				F00000000000000000070 /* ShowcaseViewController.h */,
+				F00000000000000000071 /* ShowcaseViewController.m */,
 				F0000000000000000000A /* TestViewController.m */,
 				G00000000000000000005 /* Resources */,
 			);
@@ -142,6 +157,11 @@
 				F00000000000000000010 /* web.html */,
 				F00000000000000000030 /* modern.html */,
 				F00000000000000000040 /* theme.css */,
+				F00000000000000000072 /* login.html */,
+				F00000000000000000073 /* shell.html */,
+				F00000000000000000074 /* dashboard.html */,
+				F00000000000000000075 /* reports.html */,
+				F00000000000000000076 /* settings.html */,
 				F00000000000000000060 /* theme-light.css */,
 				F0000000000000000000C /* icon.png */,
 				F00000000000000000020 /* bg.svg */,
@@ -235,6 +255,11 @@
 				B000000000000000000A /* web.html in Resources */,
 				B00000000000000000030 /* modern.html in Resources */,
 				B00000000000000000040 /* theme.css in Resources */,
+				B00000000000000000072 /* login.html in Resources */,
+				B00000000000000000073 /* shell.html in Resources */,
+				B00000000000000000074 /* dashboard.html in Resources */,
+				B00000000000000000075 /* reports.html in Resources */,
+				B00000000000000000076 /* settings.html in Resources */,
 				B00000000000000000060 /* theme-light.css in Resources */,
 				B00000000000000000007 /* icon.png in Resources */,
 				B00000000000000000020 /* bg.svg in Resources */,
@@ -262,6 +287,7 @@
 				B00000000000000000003 /* main.m in Sources */,
 				B00000000000000000004 /* AppDelegate.m in Sources */,
 				B00000000000000000005 /* TestViewController.m in Sources */,
+				B00000000000000000070 /* ShowcaseViewController.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

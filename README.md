@@ -118,6 +118,14 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     (original implementation preserved and used as fallback).
 
 - `TestApp/` — demo app ("AppKitty Pilot")
+  - **Showcase flow** (the default launch): `login.html` (fake sign-in) →
+    `shell.html` — an app shell with a sidebar (Dashboard / Reports /
+    Settings, example links, Dark switch, Log out) and a fixed content host.
+    Each sidebar choice parses another page INTO the host via
+    `-ak_loadHTML:intoView:` (`dashboard.html`, `reports.html`,
+    `settings.html`) — the sidebar never re-parses. `ShowcaseViewController`
+    owns the flow; the window swap is the same `contentViewController`
+    trick as page switching.
   - `TestViewController` declares `IBOutlet` ivars + `IBAction`s exactly as it
     would for a XIB; they are wired purely from the HTML.
   - `web.html` — the pilot page: nav bar, two-column flex layout, static and
@@ -281,3 +289,14 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
 - `elementById` is stored on the owner via `objc_setAssociatedObject`, so no
   `NSViewController` subclassing is required.
 - Static framework + `-ObjC` link flag ensure the category is loaded.
+
+## Known cosmetic gaps
+
+- The Reports table shows a ~5px sliver below the last row (bottom inset of
+  the modern NSTableView style); harmless.
+- Native controls (checkbox glyphs, pop-up buttons) follow the window
+  appearance, not the page palette — on dark pages a light checkbox is
+  low-contrast until the OS appearance switches.
+- Injected screens are re-styled only by re-injection: a theme swap calls
+  `ak_relayout` (shell tree) and the showcase controller re-injects the
+  current screen; a restyle pass alone does not reach injected pages.

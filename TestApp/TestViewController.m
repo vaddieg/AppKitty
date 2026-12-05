@@ -1,16 +1,19 @@
 #import "TestViewController.h"
 #import "NSViewController+AppKitty.h"
 #import "AKStyle.h"
+#import "ShowcaseViewController.h"
 
 @implementation TestViewController
 
-// Light/Dark mode lives in the app-wide registry, not in this controller —
-// it survives page switches (a freshly parsed page picks up the current
-// "mode" sheet automatically).
-static BOOL sDarkMode = YES;
-
 - (void)viewDidLoad {
     [super viewDidLoad];
+
+    // Keep the Dark switch in sync with the registry (a page may be opened
+    // after a theme swap on another page).
+    NSControl *sw = (NSControl *)[self ak_viewForId:@"modeSwitch"];
+    if ([sw isKindOfClass:NSControl.class]) {
+        [sw setValue:@(AKModeIsDark() ? NSControlStateValueOn : NSControlStateValueOff) forKey:@"state"];
+    }
 
     // viewDidLoad: outlets are already bound — tweak a few properties
     // programmatically to prove the two-way relationship works.
@@ -80,30 +83,15 @@ static BOOL sDarkMode = YES;
 - (IBAction)toggleMode:(id)sender {
     if (sender) {
         // NSControl doesn't declare -state (NSButton/NSSwitch do); KVC covers both.
-        sDarkMode = [[sender valueForKey:@"state"] integerValue] == NSControlStateValueOn;
-    }
-    if (sDarkMode) {
-        [AKStyleRegistry.sharedRegistry removeSheetNamed:@"mode"];  // theme.css = dark default
-    } else {
-        NSString *path = [[NSBundle mainBundle] pathForResource:@"theme-light" ofType:@"css"];
-        NSString *css = path ? [NSString stringWithContentsOfFile:path
-                                                         encoding:NSUTF8StringEncoding
-                                                            error:NULL]
-                            : nil;
-        if (css.length == 0) {
-            sDarkMode = !sDarkMode;  // roll back; nothing changed
-            NSLog(@"AppKitty Test: mode sheet 'theme-light.css' not found");
-            return;
-        }
-        [AKStyleRegistry.sharedRegistry registerCSS:css named:@"mode" overridingPageCSS:YES];
+        AKApplyMode([[sender valueForKey:@"state"] integerValue] == NSControlStateValueOn);
     }
     [self ak_relayout];
 
     NSString *msg = [NSString stringWithFormat:@"%@ palette applied — one sheet swap + ak_relayout.",
-                     sDarkMode ? @"Dark" : @"Light"];
+                     AKModeIsDark() ? @"Dark" : @"Light"];
     if (self.statusLabel) self.statusLabel.stringValue = msg;
     if (self.modernStatus) self.modernStatus.stringValue = msg;
-    NSLog(@"AppKitty Test: toggleMode: -> %@", sDarkMode ? @"dark" : @"light");
+    NSLog(@"AppKitty Test: toggleMode: -> %@", AKModeIsDark() ? @"dark" : @"light");
 }
 
 #pragma mark - Page switching (web.html <-> modern.html)
@@ -113,9 +101,12 @@ static BOOL sDarkMode = YES;
 /// The page's body { min-width; min-height } sizes the window — no other
 /// window/layout code.
 - (void)ak_showPage:(NSString *)resourceName {
-    TestViewController *next = [[TestViewController alloc] initWithHTML:resourceName];
+    [self ak_showController:[[TestViewController alloc] initWithHTML:resourceName]];
+}
+
+- (void)ak_showController:(NSViewController *)next {
     if (!next.view) {
-        NSLog(@"AppKitty Test: failed to build page '%@'", resourceName);
+        NSLog(@"AppKitty Test: failed to build controller %@", next);
         return;
     }
     NSWindow *window = self.view.window;
@@ -127,8 +118,16 @@ static BOOL sDarkMode = YES;
     [window setContentSize:target];
     [window setContentView:nil];          // detach the current controller's view
     window.contentViewController = next;  // adopt the new HTML-built view
-    NSLog(@"AppKitty Test: switched to page '%@' (min %@, content %@)",
-          resourceName, NSStringFromSize(minSize), NSStringFromSize(content));
+}
+
+/// login.html -> the app shell (sidebar + injected content screens).
+- (IBAction)signIn:(id)sender {
+    [self ak_showController:[[ShowcaseViewController alloc] initWithHTML:@"shell"]];
+}
+
+/// Old example pages (web.html / modern.html) -> back to the app shell.
+- (IBAction)openApp:(id)sender {
+    [self ak_showController:[[ShowcaseViewController alloc] initWithHTML:@"shell"]];
 }
 
 - (IBAction)navModern:(id)sender {

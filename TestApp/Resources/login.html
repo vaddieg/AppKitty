@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty — Sign in</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      /* Structure only — colors come from theme.css (.page-login scope). */
+      body { min-width: 640px; min-height: 560px; }
+      .login {
+        width: 300px;
+        margin: 120px 170px 0 170px;
+        border-radius: 16px;
+        padding: 20px;
+        /* Stack the form vertically (a bare label/input mix would flow
+           inline otherwise). */
+        display: flex;
+        flex-direction: column;
+      }
+      .login-brand { font-size: 22px; font-weight: bold; }
+      .login-sub { font-size: 12px; margin: 4px 0 14px 0; }
+      .login-field {
+        border-radius: 8px;
+        padding: 6px 10px;
+        margin-bottom: 10px;
+        width: 260px;
+      }
+      .login-btn { width: 260px; }
+      .login-hint { font-size: 11px; margin-top: 12px; }
+    </style>
+  </head>
+  <body class="page-login">
+    <div class="login">
+      <label class="login-brand">AppKitty</label>
+      <label class="login-sub">Sign in to the demo workspace</label>
+      <input type="text" class="login-field" placeholder="you@example.com" />
+      <input type="text" class="login-field" placeholder="password" />
+      <button type="button" class="btn-primary login-btn" data-action="signIn:">Sign in</button>
+      <label class="login-hint">Any credentials work — this is a fake login.</label>
+    </div>
+  </body>
+</html>

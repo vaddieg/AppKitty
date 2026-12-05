@@ -60,3 +60,33 @@
 .page-modern .tag { background-color: #e0e7ff; }
 .page-modern .tag label { color: #3730a3; }
 .page-modern .status { background-color: #ecfdf5; color: #1a7f37; }
+
+/* ===== App shell: login + sidebar screens ===== */
+.page-login { background: linear-gradient(180deg, #f8fafc, #e0e7ff); }
+.login { background-color: #ffffff; border: 1px solid #e2e8f0; }
+.login-brand { color: #0f172a; }
+.login-sub { color: #64748b; }
+.login-field { background-color: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; }
+.login-hint { color: #64748b; }
+
+.page-app { background: linear-gradient(180deg, #f8fafc, #e0e7ff); }
+.side { background-color: #ffffff; border: 1px solid #e2e8f0; }
+.side-brand { color: #0f172a; }
+.side-caption { color: #64748b; }
+.side-sep { background-color: #e2e8f0; }
+.page-app .mode-toggle label { color: #1e293b; }
+.page-app .side button { background-color: #e0e7ff; color: #1e293b; }
+.page-app h1 { color: #0f172a; }
+.page-app .lead { color: #475569; }
+.page-app .panel { background-color: #ffffff; border: 1px solid #e2e8f0; }
+.page-app .panel-title { color: #0f172a; }
+.page-app th { color: #475569; }
+.page-app .card { background-color: #ffffff; border: 1px solid #e2e8f0; }
+.page-app .stat-num { color: #0f172a; }
+.page-app .stat-label { color: #64748b; }
+.page-app .bar { background-color: #e2e8f0; }
+.page-app li { color: #334155; }
+.page-app .toggle-row label, .page-app .row label { color: #1e293b; }
+
+.page-app .panel-note { color: #64748b; }
+.page-app textarea { background-color: #ffffff; color: #1e293b; border: 1px solid #cbd5e1; }

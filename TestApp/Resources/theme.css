@@ -75,3 +75,41 @@ body {
 .page-modern .tag { background-color: #312e81; }
 .page-modern .tag label { color: #c7d2fe; }
 .page-modern .status { background-color: #052e16; color: #4ade80; }
+
+/* ===== App shell: login + sidebar screens (dark default) ===== */
+.page-login { background: linear-gradient(180deg, #0f172a, #1e1b4b); }
+.login { background-color: #1e293b; border: 1px solid #334155; }
+.login-brand { color: #f8fafc; }
+.login-sub { color: #94a3b8; }
+.login-field { background-color: #0f172a; color: #e2e8f0; border: 1px solid #334155; }
+.login-hint { color: #64748b; }
+
+.page-app { background: linear-gradient(180deg, #0f172a, #1e1b4b); }
+.side { background-color: #1e293b; border: 1px solid #334155; }
+.side-brand { color: #f8fafc; }
+.side-caption { color: #64748b; }
+.side-sep { background-color: #334155; }
+.page-app .mode-toggle label { color: #e2e8f0; }
+.page-app .side button { background-color: #0f172a; color: #e2e8f0; }
+.page-app h1 { color: #f8fafc; }
+.page-app .lead { color: #94a3b8; }
+.page-app .panel { background-color: #1e293b; border: 1px solid #334155; }
+.page-app .panel-title { color: #f8fafc; }
+.page-app th { color: #94a3b8; }
+.page-app .card { background-color: #1e293b; border: 1px solid #334155; }
+.page-app .stat-num { color: #f8fafc; }
+.page-app .stat-label { color: #94a3b8; }
+.page-app .bar { background-color: #334155; }
+.page-app .bar-green { background-color: #22c55e; }
+.page-app .bar-indigo { background-color: #6366f1; }
+.page-app .bar-amber { background-color: #f59e0b; }
+.page-app li { color: #cbd5e1; }
+.page-app .toggle-row label, .page-app .row label { color: #e2e8f0; }
+
+.page-app .panel-note { color: #94a3b8; }
+.page-app textarea { background-color: #0f172a; color: #e2e8f0; border: 1px solid #334155; }
+/* Reports: the table reads better on a light card (like the pilot page's
+   sidebar); white rows + dark text are the native NSTableView look. */
+.page-reports .panel { background-color: #ffffff; border: 1px solid #d0d7de; }
+.page-reports th { color: #0f172a; }
+.page-reports table { background-color: #ffffff; }

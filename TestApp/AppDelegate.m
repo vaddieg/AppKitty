@@ -1,5 +1,6 @@
 #import "AppDelegate.h"
 #import "TestViewController.h"
+#import "ShowcaseViewController.h"
 #import "NSViewController+AppKitty.h"
 #import "AKStyle.h"
 
@@ -13,10 +14,16 @@
     [AKStyleRegistry.sharedRegistry registerCSS:@".brand { font-style: italic; }"
                                           named:@"pilot-tweaks"];
 
-    // Temporary vision-verification hook: AK_SNAPSHOT=/path.png [AK_PAGE=web|modern]
+    // Temporary vision-verification hook: AK_SNAPSHOT=/path.png
+    // [AK_PAGE=login|web|modern|app] [AK_TOGGLED=1]
     const char *pageEnv = getenv("AK_PAGE");
-    NSString *initialPage = pageEnv ? [NSString stringWithUTF8String:pageEnv] : @"web";
-    TestViewController *vc = [[TestViewController alloc] initWithHTML:initialPage];
+    NSString *initialPage = pageEnv ? [NSString stringWithUTF8String:pageEnv] : @"login";
+    NSViewController *vc;
+    if ([initialPage isEqualToString:@"app"]) {
+        vc = [[ShowcaseViewController alloc] initWithHTML:@"shell"];   // shell.html + injected dashboard
+    } else {
+        vc = [[TestViewController alloc] initWithHTML:initialPage];
+    }
     if (!vc.view) {
         NSLog(@"AppKitty Test: failed to build view from HTML");
         [NSApp terminate:nil];
@@ -53,6 +60,26 @@
         };
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
+            // AK_NAV=Reports|Settings: press the sidebar button, then snapshot.
+            const char *navEnv = getenv("AK_NAV");
+            if (navEnv) {
+                NSButton *b = [self ak_findButtonWithTitle:[NSString stringWithUTF8String:navEnv] inView:vc.view];
+                if (b) [NSApp sendAction:[b action] to:[b target] from:b];
+                if (getenv("AK_TOGGLED")) {
+                    NSControl *sw = (NSControl *)[vc ak_viewForId:@"modeSwitch"];
+                    if ([sw isKindOfClass:NSControl.class]) {
+                        BOOL on = [[sw valueForKey:@"state"] integerValue] == NSControlStateValueOn;
+                        [sw setValue:@(on ? NSControlStateValueOff : NSControlStateValueOn) forKey:@"state"];
+                        [NSApp sendAction:[sw action] to:[sw target] from:sw];
+                    }
+                }
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
+                               dispatch_get_main_queue(), ^{
+                    snap(out);
+                    [NSApp terminate:nil];
+                });
+                return;
+            }
             snap(out);
             if (!getenv("AK_TOGGLED")) { [NSApp terminate:nil]; return; }
             // Exercise the Light/Dark switch: flip it and fire its
@@ -80,6 +107,15 @@
     NSLog(@"AppKitty Test: elementById table = %@", [vc ak_elementById]);
     [self ak_dumpView:vc.view indent:0];
     NSLog(@"AppKitty Test: root frame = %@", NSStringFromRect(vc.view.frame));
+}
+
+- (NSButton *)ak_findButtonWithTitle:(NSString *)title inView:(NSView *)v {
+    if ([v isKindOfClass:NSButton.class] && [[(NSButton *)v title] isEqualToString:title]) return (NSButton *)v;
+    for (NSView *sub in v.subviews) {
+        NSButton *b = [self ak_findButtonWithTitle:title inView:sub];
+        if (b) return b;
+    }
+    return nil;
 }
 
 - (void)ak_dumpView:(NSView *)v indent:(NSUInteger)indent {

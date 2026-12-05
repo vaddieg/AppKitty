@@ -57,6 +57,12 @@ extern const void *const AKRelayoutBlockKey;
 /// (display:none, overflow, min-width/height) is not re-evaluated.
 - (void)ak_restyleRoot:(NSView *)root;
 
+/// Resize the `ak.gradient` CAGradientLayers inside |v| (and its subviews)
+/// to their container's current frame — gradients are sized at parse time
+/// (when containers are still 0×0) and re-synced at parse end; call this
+/// after re-framing an already-parsed page (e.g. container injection).
+- (void)ak_syncGradientLayersIn:(NSView *)v;
+
 @end
 
 NS_ASSUME_NONNULL_END

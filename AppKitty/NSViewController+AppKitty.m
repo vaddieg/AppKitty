@@ -56,6 +56,15 @@ const void *const AKMinContentSizeKey = (__bridge const void *)_AKMinContentSize
 static const void *kAKParserKey = &kAKParserKey;
 
 - (NSView *)ak_loadHTMLResource:(NSString *)resourceName {
+    NSString *path = [self ak_resourcePath:resourceName];
+    if (!path) {
+        NSLog(@"AppKitty: HTML resource '%@' not found in main bundle", resourceName);
+        return nil;
+    }
+    return [self ak_loadHTMLFile:path];
+}
+
+- (nullable NSString *)ak_resourcePath:(NSString *)resourceName {
     NSString *name = resourceName, *type = nil;
     NSRange dot = [resourceName rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
                                                  options:NSBackwardsSearch];
@@ -66,11 +75,7 @@ static const void *kAKParserKey = &kAKParserKey;
     NSBundle *bundle = [NSBundle mainBundle];
     NSString *path = type ? [bundle pathForResource:name ofType:type]
                          : [bundle pathForResource:name ofType:@"html"];
-    if (!path) {
-        NSLog(@"AppKitty: HTML resource '%@' not found in main bundle", resourceName);
-        return nil;
-    }
-    return [self ak_loadHTMLFile:path];
+    return path;
 }
 
 - (NSView *)ak_loadHTMLFile:(NSString *)path {
@@ -97,6 +102,64 @@ static const void *kAKParserKey = &kAKParserKey;
 
 - (NSView *)ak_rootView {
     return (NSView *)objc_getAssociatedObject(self, (__bridge const void *)kAKRootViewKey);
+}
+
+#pragma mark - Container injection (master-detail)
+
+// Per-controller table of injected pages: container pointer -> {view, parser}.
+static const void *kAKInjectedKey = &kAKInjectedKey;
+
+- (NSView *)ak_loadHTML:(NSString *)resourceName intoView:(NSView *)container {
+    NSString *path = [self ak_resourcePath:resourceName];
+    if (!path) {
+        NSLog(@"AppKitty: HTML resource '%@' not found in main bundle", resourceName);
+        return nil;
+    }
+    AKParser *parser = [AKParser new];
+    // The page parse would clobber the owner's document min-size (the shell's
+    // window size must survive an injected page's own min-width).
+    NSValue *savedMin = (NSValue *)objc_getAssociatedObject(self, AKMinContentSizeKey);
+    NSView *page = [parser ak_loadHTMLFile:path owner:self error:NULL];
+    if (!page) return nil;
+    if (savedMin) {
+        objc_setAssociatedObject(self, AKMinContentSizeKey, savedMin, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    NSMutableDictionary *table = (NSMutableDictionary *)objc_getAssociatedObject(self, kAKInjectedKey);
+    if (!table) {
+        table = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(self, kAKInjectedKey, table, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    NSValue *key = [NSValue valueWithPointer:(__bridge const void *)container];
+    NSView *prev = table[key][@"view"];
+    if (prev && prev != page) [prev removeFromSuperview];
+    table[key] = @{ @"view": page, @"parser": parser };
+
+    // A div container is an NSBox around a flipped content view: inject into
+    // the content view so the box keeps painting its own fill/border behind.
+    NSView *host = [container isKindOfClass:NSBox.class] ? ((NSBox *)container).contentView : container;
+    page.frame = host.bounds;
+    page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [host addSubview:page];
+    if ([page isKindOfClass:NSScrollView.class]) {
+        NSScrollView *sv = (NSScrollView *)page;
+        // Let the shell's backdrop show through instead of the scroll view's
+        // own (white) background, and resize the page's gradient layers to
+        // the new frame (they were sized at parse time, when it was 0×0).
+        sv.drawsBackground = NO;
+        [parser ak_syncGradientLayersIn:sv];
+        // NSScrollView anchors a document SHORTER than the clip view at the
+        // bottom; stretch the document to at least the viewport so the page
+        // reads top-down (its content view is flipped, top-origin).
+        NSView *doc = sv.documentView;
+        CGFloat clipH = sv.contentView.bounds.size.height;
+        if (doc && doc.frame.size.height < clipH) {
+            doc.frame = NSMakeRect(doc.frame.origin.x, doc.frame.origin.y,
+                                   doc.frame.size.width, clipH);
+        }
+    }
+    NSLog(@"AppKitty: injected '%@' into container (%@)", resourceName, NSStringFromRect(page.frame));
+    return page;
 }
 
 #pragma mark - Element access

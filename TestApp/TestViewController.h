@@ -24,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (IBAction)signUp:(id)sender;
 - (IBAction)subscribe:(id)sender;
 - (IBAction)navModern:(id)sender;      // web.html -> modern.html (same window)
+- (IBAction)signIn:(id)sender;         // login.html -> app shell
+- (IBAction)openApp:(id)sender;        // example pages -> app shell
 
 // Actions used by modern.html (its owner is a fresh TestViewController):
 - (IBAction)backToPilot:(id)sender;    // modern.html -> web.html

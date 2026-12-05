@@ -37,6 +37,21 @@ NS_ASSUME_NONNULL_BEGIN
 /// inside AKBox.layout, triggered via needsLayout + layoutSubtreeIfNeeded.
 - (void)ak_relayout;
 
+/// Load an HTML resource INTO |container|, replacing whatever was injected
+/// there before — the master-detail pattern: a shell page keeps a container
+/// view (e.g. `id="contentHost" data-outlet="contentHost"`) and each sidebar
+/// choice parses another page into it.
+///
+/// The page is laid out at parse time; give the container a fixed width (and
+/// let content pages declare the same `min-width`) so no resize is needed.
+/// Pages with `overflow-y: scroll` become the container's scrollable
+/// document. Bindings (data-outlet / data-action / id) resolve against THIS
+/// controller, like any other page.
+///
+/// Note: a restyle pass (theme swap) covers the shell's own tree; re-inject
+/// the current screen after swapping palettes if the content should follow.
+- (nullable NSView *)ak_loadHTML:(NSString *)resourceName intoView:(NSView *)container;
+
 @end
 
 NS_ASSUME_NONNULL_END

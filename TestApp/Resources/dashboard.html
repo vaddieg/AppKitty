@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>AppKitty — Dashboard</title>
+    <link rel="stylesheet" href="theme.css" />
+    <style>
+      /* Structure only — colors come from theme.css (.page-app scope). */
+      body { min-width: 480px; min-height: 560px; overflow-y: scroll; padding: 16px; }
+      h1 { font-size: 20px; font-weight: bold; margin: 0 0 4px 0; }
+      .lead { font-size: 12px; margin-bottom: 14px; }
+      .stats {
+        display: flex;
+        flex-direction: row;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .card {
+        width: 136px;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .stat-num { font-size: 18px; font-weight: bold; }
+      .stat-label { font-size: 11px; margin-top: 2px; }
+      .bar { height: 6px; border-radius: 6px; margin-top: 8px; }
+      .bar div { height: 6px; border-radius: 6px; }
+      .panel {
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .panel-title { font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+      .panel li { font-size: 12px; }
+    </style>
+  </head>
+  <body class="page-app">
+    <h1>Dashboard</h1>
+    <label class="lead">Injected into the shell's content host — the sidebar never re-parses.</label>
+
+    <div class="stats">
+      <div class="card">
+        <label class="stat-num">128</label>
+        <label class="stat-label">Active users</label>
+        <div class="bar"><div class="bar-green" style="width: 96px;"></div></div>
+      </div>
+      <div class="card">
+        <label class="stat-num">4.2%</label>
+        <label class="stat-label">Churn</label>
+        <div class="bar"><div class="bar-indigo" style="width: 64px;"></div></div>
+      </div>
+      <div class="card">
+        <label class="stat-num">$12.4k</label>
+        <label class="stat-label">MRR</label>
+        <div class="bar"><div class="bar-amber" style="width: 80px;"></div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <label class="panel-title">Recent activity</label>
+      <ul>
+        <li>Ava signed in from Berlin.</li>
+        <li>Report “Q3 revenue” generated.</li>
+        <li>Settings changed by Sam.</li>
+      </ul>
+    </div>
+  </body>
+</html>
