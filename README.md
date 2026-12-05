@@ -301,7 +301,12 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
   the modern NSTableView style); harmless.
 - Native controls (checkbox glyphs, pop-up buttons) follow the window
   appearance, not the page palette — on dark pages a light checkbox is
-  low-contrast until the OS appearance switches.
+  low-contrast until the OS appearance switches. Placeholders are the
+  exception: they are tinted with a muted version of the field's text
+  color so they stay readable on dark fields.
+- Styled editable fields (text/textarea with `background-color`) draw
+  their CSS surface via cell background + layer fill with the bezel off;
+  the hosted SwiftUI field surface wins over either one alone.
 - Injected screens are re-styled only by re-injection: a theme swap calls
   `ak_relayout` (shell tree) and the showcase controller re-injects the
   current screen; a restyle pass alone does not reach injected pages.

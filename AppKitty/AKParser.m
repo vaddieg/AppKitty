@@ -931,15 +931,41 @@ static NSSize AKControlFit(NSView *child) {
         tf.font = [s ak_font];
         tf.textColor = s.textColor ?: [NSColor labelColor];
         tf.alignment = s.textAlign;
-        tf.drawsBackground = s.backgroundColor != nil;
-        tf.backgroundColor = s.backgroundColor;
-        if (s.borderWidth > 0) {
-            tf.bezeled = YES;
-            tf.bezelStyle = NSTextFieldSquareBezel;
+        if (tf.editable && s.backgroundColor) {
+            // Hosted (SwiftUI-backed) editable fields paint their own surface;
+            // the CSS surface only shows when BOTH the cell background and a
+            // layer fill are set (bezel off) — otherwise the host's white
+            // surface wins.
+            tf.bezeled = NO;
+            tf.drawsBackground = YES;
+            tf.backgroundColor = s.backgroundColor;
+            tf.wantsLayer = YES;
+            tf.layer.backgroundColor = [s.backgroundColor CGColor];
+            tf.layer.cornerRadius = s.borderRadius;
+            if (s.borderWidth > 0) {
+                tf.layer.borderWidth = s.borderWidth;
+                tf.layer.borderColor = s.borderColor ? [s.borderColor CGColor] : NULL;
+            }
+        } else {
+            tf.drawsBackground = s.backgroundColor != nil;
+            tf.backgroundColor = s.backgroundColor;
+            if (s.borderWidth > 0) {
+                tf.bezeled = YES;
+                tf.bezelStyle = NSTextFieldSquareBezel;
+            }
         }
         if (s.whiteSpaceNowrap && !tf.editable) {
             tf.cell.wraps = NO;
             tf.usesSingleLineMode = YES;
+        }
+        // Placeholders follow the window appearance by default (dark-on-dark
+        // on dark fields) — tint them with a muted version of the text color.
+        if (tf.placeholderString.length > 0) {
+            NSColor *ph = [s.textColor ?: [NSColor placeholderTextColor] colorWithAlphaComponent:0.55];
+            tf.placeholderAttributedString =
+                [[NSAttributedString alloc] initWithString:tf.placeholderString
+                                               attributes:@{ NSForegroundColorAttributeName: ph,
+                                                             NSFontAttributeName: tf.font ?: [NSFont systemFontOfSize:13] }];
         }
     }
     if ([v isKindOfClass:NSButton.class]) {
