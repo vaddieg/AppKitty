@@ -883,6 +883,16 @@ static CGFloat AKButtonPadX(NSView *child, AKStyle *cs) {
     return cs.paddingLeft + cs.paddingRight;
 }
 
+// Hosted editable fields anchor their glyphs near the top of the frame (fixed
+// ~2-3pt inset), so padding-inflated heights push the text off-center; they
+// get the control's natural height instead (vertical CSS padding affects
+// width only for these fields). Returns <= 0 when the child is not an
+// editable field.
+static CGFloat AKEditableFieldHeight(NSView *child, AKStyle *cs, NSSize fit) {
+    if (![child isKindOfClass:NSTextField.class] || ![(NSTextField *)child isEditable]) return -1;
+    return MAX(fit.height, cs.fontSize + 4) + 2 * cs.borderWidth;
+}
+
 // sizeToFit for a layout item, with a floor for switches: hosted switch
 // controls under-report their intrinsic size, which renders a squashed
 // pill — enforce native-switch proportions instead.
@@ -1339,8 +1349,9 @@ static const void *kAKLinkKey = &kAKLinkKey;
         NSSize fit = AKControlFit(child);
         CGFloat w = cs.hasWidth ? cs.width : fit.width + AKButtonPadX(child, cs);
         if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
-        CGFloat h = cs.hasHeight ? cs.height
-                                 : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+        CGFloat h = cs.hasHeight ? cs.height : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+        CGFloat eh = AKEditableFieldHeight(child, cs, fit);
+        if (eh > 0) h = eh;
         if ([child isKindOfClass:NSImageView.class]) {
             if (!cs.hasWidth && !cs.hasHeight) {
                 NSImage *img = [(NSImageView *)child image];
@@ -1453,7 +1464,10 @@ static const void *kAKLinkKey = &kAKLinkKey;
     if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
     CGFloat h;
     if (cs.hasHeight) h = cs.height;
-    else h = MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+    else {
+        CGFloat eh = AKEditableFieldHeight(child, cs, fit);
+        h = eh > 0 ? eh : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+    }
     if (isLabel && !cs.hasHeight && !cs.whiteSpaceNowrap) {
         // Wrapped height: let the cell measure itself at the target width.
         NSSize need = [((NSTextField *)child).cell
@@ -1499,8 +1513,9 @@ static const void *kAKLinkKey = &kAKLinkKey;
     NSSize fit = AKControlFit(child);
     CGFloat w = cs.hasWidth ? cs.width : fit.width + AKButtonPadX(child, cs);
     if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
-    CGFloat h = cs.hasHeight ? cs.height
-                             : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+    CGFloat h = cs.hasHeight ? cs.height : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
+    CGFloat eh = AKEditableFieldHeight(child, cs, fit);
+    if (eh > 0) h = eh;
     if ([child isKindOfClass:NSImageView.class]) {
         if (!cs.hasWidth && !cs.hasHeight) {
             NSImage *img = [(NSImageView *)child image];

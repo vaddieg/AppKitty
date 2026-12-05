@@ -307,6 +307,10 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
 - Styled editable fields (text/textarea with `background-color`) draw
   their CSS surface via cell background + layer fill with the bezel off;
   the hosted SwiftUI field surface wins over either one alone.
+- Hosted editable fields anchor their glyphs at a fixed ~2-3pt top inset,
+  so they get the control's natural height (vertical CSS padding
+  affects width only for these fields) — padding-inflated frames
+  pushed the text off-center.
 - Injected screens are re-styled only by re-injection: a theme swap calls
   `ak_relayout` (shell tree) and the showcase controller re-injects the
   current screen; a restyle pass alone does not reach injected pages.
