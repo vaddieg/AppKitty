@@ -40,8 +40,8 @@ no re-layout code.
 diffing layout (nav distribution, row alignment, text wrapping, centering).
 
 **Not yet implemented**
-- `flex-wrap`, per-item `flex-grow`/`flex-shrink` factors, `flex-basis`,
-  `row-reverse`/`column-reverse`.
+- Per-item `flex-grow`/`flex-shrink` factors, `flex-basis`,
+  `row-reverse`/`column-reverse`, column wrapping, `align-content`.
 - View-based (custom cell views) tables — current tables are cell-based;
   forms beyond simple inputs; `:hover`/pseudo-states; external `@import`
   stylesheets.
@@ -270,9 +270,13 @@ Registry API (`AKStyleRegistry` in `AKStyle.h`):
 - Layout: default is a simple vertical flow (top-left origin via a flipped
   container) plus absolute positioning via `position:absolute; left/top`.
   `display:flex` opts into the flexbox engine (row/column, justify-content,
-  align-items, gap).
-- `flex-wrap`, `flex-grow`/`flex-shrink` factors, `flex-basis` and the
-  `*-reverse` directions are not implemented.
+  align-items, gap, `flex-wrap: wrap`).
+- Not implemented: `flex-grow`/`flex-shrink` factors, `flex-basis`, the
+  `*-reverse` directions, column wrapping, `align-content`. Without
+  `flex-wrap`, an overflowing row shrinks its widest label (a
+  flex-shrink approximation); with `flex-wrap: wrap`, items instead pack
+  into lines that fit, each line justified and cross-aligned on its own
+  (gap doubles as the line spacing).
 - HTML must be well-formed (XML-compatible); `<style>` blocks are collected and
   applied to following elements. Beware: `<` / unquoted attribute values inside
   CSS comments still break the XML parse.

@@ -166,6 +166,22 @@
         text-align: center;
       }
 
+      /* Tag chips: a flex row that WRAPS onto multiple lines */
+      .tags {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .tag {
+        border-radius: 10px;
+        padding: 4px 10px;
+      }
+      .tag label {
+        font-size: 11px;
+      }
+
       .status {
         border-radius: 8px;
         padding: 8px;
@@ -243,8 +259,17 @@
           <li>Progress bars are just two nested divs.</li>
           <li>Avatar circles: img + border-radius.</li>
           <li>Pill badges: rounded divs with a label inside.</li>
+          <li>Tag chips below: flex-wrap: wrap.</li>
           <li>Resize the window — the rows wrap and re-flow.</li>
         </ul>
+        <div class="tags">
+          <div class="tag"><label>#appkit</label></div>
+          <div class="tag"><label>#no-xib</label></div>
+          <div class="tag"><label>#html-css</label></div>
+          <div class="tag"><label>#flexbox</label></div>
+          <div class="tag"><label>#flex-wrap</label></div>
+          <div class="tag"><label>#native</label></div>
+        </div>
         <label class="note">Every element above is a native NSView / NSControl.</label>
       </div>
 

@@ -1471,10 +1471,10 @@ static const void *kAKLinkKey = &kAKLinkKey;
 //
 // Supported subset: flex-direction row|column, justify-content
 // flex-start|center|flex-end|space-between, align-items
-// flex-start|center|flex-end (stretch is the implicit default), gap.
-// When a row is wider than its container, the widest label shrinks and
-// wraps (a flex-shrink approximation). Not supported: flex-grow,
-// reverse directions, flex-basis, multi-item wrap.
+// flex-start|center|flex-end (stretch is the implicit default), gap,
+// flex-wrap: wrap (multi-line rows; each line is justified and
+// cross-aligned on its own). Not supported: flex-grow, reverse directions,
+// flex-basis, column wrapping, align-content.
 
 - (CGFloat)ak_layoutFlexRow:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
     // Pass 1: measure every item.
@@ -1495,6 +1495,69 @@ static const void *kAKLinkKey = &kAKLinkKey;
     CGFloat gap = s.gap > 0 ? s.gap : 8.0;
     CGFloat avail = MAX(0, contentW - s.paddingLeft - s.paddingRight);
     CGFloat totalW = itemsW + gap * (n - 1);
+
+    // flex-wrap: wrap — pack items into lines that fit the available width;
+    // each line is justified and cross-aligned on its own (CSS semantics).
+    // Wrapping replaces the shrink heuristic below. (wrap-reverse, column
+    // wrapping and align-content are not implemented.)
+    if (s.flexWrap) {
+        NSArray *subs = [host subviews];
+        NSMutableArray<NSMutableArray<NSNumber *> *> *lines = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *cur = [NSMutableArray array];
+        CGFloat curW = 0;
+        for (NSUInteger k = 0; k < sizes.count; k++) {
+            if (sizes[k] == [NSNull null]) continue;
+            CGFloat w = [(NSValue *)sizes[k] sizeValue].width;
+            if (cur.count > 0 && curW + gap + w > avail) {
+                [lines addObject:cur];
+                cur = [NSMutableArray array];
+                curW = 0;
+            }
+            [cur addObject:@(k)];
+            curW += (cur.count > 1 ? gap : 0) + w;
+        }
+        if (cur.count > 0) [lines addObject:cur];
+
+        AKAlignItems align = s.hasAlignItems ? s.alignItems : AKAlignFlexStart;
+        CGFloat y = s.paddingTop;
+        for (NSArray<NSNumber *> *line in lines) {
+            CGFloat itemsSum = 0, lineH = 0;
+            for (NSNumber *k in line) {
+                NSSize sz = [(NSValue *)sizes[k.integerValue] sizeValue];
+                itemsSum += sz.width;
+                lineH = MAX(lineH, sz.height);
+            }
+            // Per-line justify-content (same rules as the single-line path).
+            CGFloat x = s.paddingLeft, between = gap;
+            switch (s.justifyContent) {
+                case AKJustifyFlexStart:  x = s.paddingLeft; break;
+                case AKJustifyCenter:     x = s.paddingLeft + MAX(0, (contentW - itemsSum - gap * (line.count - 1)) * 0.5); break;
+                case AKJustifyFlexEnd:    x = s.paddingLeft + MAX(0, contentW - itemsSum - gap * (line.count - 1)); break;
+                case AKJustifySpaceBetween:
+                    x = s.paddingLeft;
+                    if (line.count > 1) between = MAX(0, (contentW - itemsSum) / (line.count - 1));
+                    break;
+            }
+            for (NSNumber *k in line) {
+                NSView *child = subs[k.integerValue];
+                NSSize sz = [(NSValue *)sizes[k.integerValue] sizeValue];
+                CGFloat dy;
+                switch (align) {
+                    case AKAlignFlexStart: dy = 0; break;
+                    case AKAlignCenter:    dy = (lineH - sz.height) * 0.5; break;
+                    case AKAlignFlexEnd:   dy = lineH - sz.height; break;
+                }
+                child.frameOrigin = NSMakePoint(x, y + dy);
+                objc_setAssociatedObject(child, kAKPendingMaskKey,
+                                         @(NSViewMaxXMargin | NSViewMaxYMargin),
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                [self.pendingMaskViews addObject:child];
+                x += sz.width + between;
+            }
+            y += lineH + gap;   // gap doubles as the line spacing (row-gap)
+        }
+        return y - gap + s.paddingBottom;
+    }
 
     // Flex-shrink approximation: if the row is wider than the available
     // width, shrink the widest wrappable label so it fits (it wraps).

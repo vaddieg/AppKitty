@@ -146,6 +146,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     if (o.monospace) self.monospace = YES;
     if (o.isFlex) self.isFlex = YES;
     if (o.flexDirectionColumn) self.flexDirectionColumn = YES;
+    if (o.flexWrap) self.flexWrap = YES;
     if (o.hasJustifyContent) { self.hasJustifyContent = YES; self.justifyContent = o.justifyContent; }
     if (o.hasAlignItems) { self.hasAlignItems = YES; self.alignItems = o.alignItems; }
     if (o.gap > 0) self.gap = o.gap;
@@ -305,6 +306,7 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             @"cursor":         ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"pointer"]) s.cursorPointer = YES; },
             @"white-space":    ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v containsString:@"nowrap"]) s.whiteSpaceNowrap = YES; },
             @"flex-direction": ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v hasPrefix:@"column"]) s.flexDirectionColumn = YES; },
+            @"flex-wrap":      ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if ([v hasPrefix:@"wrap"]) s.flexWrap = YES; },
             @"justify-content":^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) {
                 // List order matches the AKJustifyContent enum order.
                 NSUInteger i = [@[@"flex-start", @"center", @"flex-end", @"space-between"] indexOfObject:v];

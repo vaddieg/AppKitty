@@ -79,6 +79,7 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 // Flexbox (display: flex)
 @property (nonatomic, assign) BOOL isFlex;
 @property (nonatomic, assign) BOOL flexDirectionColumn;  // NO = row (CSS default)
+@property (nonatomic, assign) BOOL flexWrap;             // flex-wrap: wrap — multi-line rows
 @property (nonatomic, assign) BOOL hasJustifyContent;
 @property (nonatomic, assign) AKJustifyContent justifyContent;
 @property (nonatomic, assign) BOOL hasAlignItems;
