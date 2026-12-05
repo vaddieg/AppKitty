@@ -58,6 +58,33 @@
             [png writeToFile:path atomically:YES];
             NSLog(@"AppKitty Test: snapshot written to %@ (%@)", path, png.length ? @"ok" : @"EMPTY");
         };
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            // AK_TYPE=secret: synthesize typing into the password field so
+            // bullet rendering can be verified headlessly.
+            if (getenv("AK_TYPE")) {
+                NSSecureTextField *pw = [self ak_findSecureFieldInView:vc.view];
+                if (pw) {
+                    [pw.window makeFirstResponder:pw];
+                    NSString *chars = [NSString stringWithUTF8String:getenv("AK_TYPE")];
+                    for (NSUInteger i = 0; i < chars.length; i++) {
+                        NSString *c = [chars substringWithRange:NSMakeRange(i, 1)];
+                        NSEvent *e = [NSEvent keyEventWithType:NSEventTypeKeyDown
+                                                       location:NSZeroPoint
+                                                  modifierFlags:0
+                                                      timestamp:0
+                                                   windowNumber:pw.window.windowNumber
+                                                       context:nil
+                                                     characters:c
+                                      charactersIgnoringModifiers:c
+                                                     isARepeat:NO
+                                                       keyCode:0];
+                        [pw.window sendEvent:e];
+                    }
+                    NSLog(@"AppKitty Test: typed into secure field");
+                }
+            }
+        });
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             // AK_NAV=Reports|Settings: press the sidebar button, then snapshot.
@@ -107,6 +134,15 @@
     NSLog(@"AppKitty Test: elementById table = %@", [vc ak_elementById]);
     [self ak_dumpView:vc.view indent:0];
     NSLog(@"AppKitty Test: root frame = %@", NSStringFromRect(vc.view.frame));
+}
+
+- (NSSecureTextField *)ak_findSecureFieldInView:(NSView *)v {
+    if ([v isKindOfClass:NSSecureTextField.class]) return (NSSecureTextField *)v;
+    for (NSView *sub in v.subviews) {
+        NSSecureTextField *f = [self ak_findSecureFieldInView:sub];
+        if (f) return f;
+    }
+    return nil;
 }
 
 - (NSButton *)ak_findButtonWithTitle:(NSString *)title inView:(NSView *)v {

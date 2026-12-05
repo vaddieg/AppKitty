@@ -749,7 +749,10 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     id (^build)(NSDictionary<NSString *, NSString *> *) = buttons[type];
     if (build) return build(a);
 
-    NSTextField *tf = [NSTextField new];
+    // type="password" → NSSecureTextField (bullet rendering); a subclass of
+    // NSTextField, so every styling path (layer-drawn surface, placeholder
+    // tint, natural-height sizing) applies unchanged.
+    NSTextField *tf = [type isEqualToString:@"password"] ? [NSSecureTextField new] : [NSTextField new];
     tf.editable = YES;
     tf.bezeled = YES;
     tf.bezelStyle = NSTextFieldSquareBezel;

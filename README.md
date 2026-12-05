@@ -59,7 +59,8 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `div` → `NSBox` (border/fill when styled) with a flipped content view
     - `label`/`span`/`p` → non-editable `NSTextField`
     - `button` → `NSButton`
-    - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`;
+    - `input[type=text]` → editable `NSTextField`, `type=password` →
+      `NSSecureTextField` (bullets), `type=checkbox`/`radio` → `NSButton`;
       `role="switch"` (ARIA) → `NSSwitch` — the HTML semantic equivalent of a
       switch, since CSS has no property for one
     - `a` → borderless `NSButton` (link color + underline by default;
