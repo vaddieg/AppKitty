@@ -445,10 +445,17 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
             pos = close.location + 1;
 
             if (selector.length == 0) continue;
-            AKRule *rule = [AKRule new];
-            rule.selector = selector.lowercaseString;
-            rule.style = [AKStyle ak_styleFromInlineCSS:body];
-            [_rules addObject:rule];
+            // Selector lists: ".btn-primary, .btn-ghost { … }" — one rule
+            // per comma-separated part (stream order preserved, so later
+            // parts still win over earlier ones).
+            for (NSString *rawSel in [selector componentsSeparatedByString:@","]) {
+                NSString *sel = AKTrim(rawSel);
+                if (sel.length == 0) continue;
+                AKRule *rule = [AKRule new];
+                rule.selector = sel.lowercaseString;
+                rule.style = [AKStyle ak_styleFromInlineCSS:body];
+                [_rules addObject:rule];
+            }
         }
     }
     return self;
@@ -511,6 +518,55 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
                                  id:(NSString *)eid
                             classes:(NSArray<NSString *> *)classes {
     return [self ak_styleForTag:tag id:eid classes:classes ancestorTokens:nil];
+}
+
+@end
+
+#pragma mark - AKStyleRegistry
+
+@interface AKStyleRegistry ()
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *sheets;
+@property (nonatomic, strong) NSMutableArray<NSString *> *order;
+@end
+
+@implementation AKStyleRegistry
+
++ (instancetype)sharedRegistry {
+    static AKStyleRegistry *shared = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ shared = [AKStyleRegistry new]; });
+    return shared;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _sheets = [NSMutableDictionary dictionary];
+        _order = [NSMutableArray array];
+    }
+    return self;
+}
+
+- (void)registerCSS:(NSString *)css named:(NSString *)name {
+    @synchronized (self) {
+        if (![self.order containsObject:name]) [self.order addObject:name];
+        self.sheets[name] = css ?: @"";
+    }
+}
+
+- (nullable NSString *)cssNamed:(NSString *)name {
+    @synchronized (self) { return self.sheets[name]; }
+}
+
+- (void)removeSheetNamed:(NSString *)name {
+    @synchronized (self) {
+        [self.sheets removeObjectForKey:name];
+        [self.order removeObject:name];
+    }
+}
+
+- (NSArray<NSString *> *)sheetNames {
+    @synchronized (self) { return [self.order copy]; }
 }
 
 @end

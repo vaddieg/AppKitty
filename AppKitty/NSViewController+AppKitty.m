@@ -119,11 +119,18 @@ static const void *kAKParserKey = &kAKParserKey;
 - (void)ak_relayout {
     NSView *root = [self ak_rootView];
     if (!root) return;
+    AKParser *parser = (AKParser *)objc_getAssociatedObject(self, kAKParserKey);
+    if (!parser) return;
+
+    // Style refresh first (registry edits / theme swaps) over the FULL tree
+    // (the scroll container included — body styles live there), then layout:
+    // the re-style pass may change paddings, fonts and sizes, so it must run
+    // before the layout block re-measures the tree.
+    [parser ak_restyleRoot:root];
+
     // A scrollable page: the re-layout target is the scroll document.
     if ([root isKindOfClass:NSScrollView.class]) root = ((NSScrollView *)root).documentView;
     if (!root) return;
-    AKParser *parser = (AKParser *)objc_getAssociatedObject(self, kAKParserKey);
-    if (!parser) return;
 
     // Weak capture: the block lives on the view tree, which the parser also
     // retains (elementById) — a strong capture would be a permanent cycle.

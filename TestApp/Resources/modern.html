@@ -2,13 +2,12 @@
 <html>
   <head>
     <title>AppKitty — Modern Design Demo</title>
+    <!-- Shared app theme (buttons, status strip, footer, body font) -->
+    <link rel="stylesheet" href="theme.css" />
     <style>
-      /* One page of HTML/CSS — the whole screen below is this style block
-         plus the markup. No XIB, no Auto Layout, no layout code. */
+      /* Page-specific STRUCTURE only — colors live in the "mode" sheets
+         (theme-light.css / theme-dark.css, registered app-wide). */
       body {
-        background: linear-gradient(180deg, #0f172a, #1e1b4b);
-        font-family: "Helvetica Neue";
-        margin: 0;
         min-width: 640px;
         min-height: 480px;
         overflow-y: scroll;
@@ -26,17 +25,14 @@
       .brand {
         font-size: 17px;
         font-weight: bold;
-        color: #e2e8f0;
       }
       .topbar button {
-        background-color: #1e293b;
-        color: #e2e8f0;
         border-radius: 8px;
+        padding: 6px 14px;
       }
 
       /* Hero card: full-width gradient panel */
       .hero {
-        background: linear-gradient(135deg, #6366f1, #a855f7);
         border-radius: 16px;
         padding: 20px;
         margin: 0 16px 14px 16px;
@@ -44,11 +40,9 @@
       .hero h1 {
         font-size: 24px;
         font-weight: bold;
-        color: #ffffff;
         margin: 0 0 6px 0;
       }
       .hero-sub {
-        color: #e9d5ff;
         margin-bottom: 10px;
       }
       .cta {
@@ -58,15 +52,11 @@
         gap: 10px;
       }
       .btn-primary {
-        background-color: #f8fafc;
-        color: #1e1b4b;
-        border-radius: 8px;
         font-weight: bold;
+        padding: 8px 18px;   /* colors from the "mode" sheet (btn-hero variant) */
       }
       .btn-ghost {
-        background-color: #312e81;
-        color: #e0e7ff;
-        border-radius: 8px;
+        padding: 8px 18px;
       }
 
       /* Pill badges */
@@ -78,21 +68,13 @@
         margin: 0 16px 14px 16px;
       }
       .pill {
-        background-color: #312e81;
-        border: 1px solid #4338ca;
         border-radius: 12px;
         padding: 4px 10px;
       }
       .pill label {
         font-size: 11px;
-        color: #c7d2fe;
-      }
-      .pill-live {
-        background-color: #052e16;
-        border-color: #16a34a;
       }
       .pill-live label {
-        color: #4ade80;
         font-weight: bold;
       }
 
@@ -105,31 +87,23 @@
       }
       .card {
         width: 178px;
-        background-color: #1e293b;
-        border: 1px solid #334155;
         border-radius: 12px;
         padding: 12px;
       }
       .stat-num {
         font-size: 22px;
         font-weight: bold;
-        color: #f8fafc;
       }
       .stat-label {
         font-size: 11px;
-        color: #94a3b8;
         margin-top: 2px;
       }
-      /* Progress bar: a grey track div with a filled div inside */
+      /* Progress bar: a track div with a filled div inside */
       .bar {
-        background-color: #334155;
         border-radius: 6px;
         height: 6px;
         margin-top: 10px;
       }
-      .bar-green  { background-color: #22c55e; }
-      .bar-indigo { background-color: #6366f1; }
-      .bar-amber  { background-color: #f59e0b; }
       .bar div {
         border-radius: 6px;
         height: 6px;
@@ -145,24 +119,19 @@
       }
       .panel {
         width: 300px;
-        background-color: #1e293b;
-        border: 1px solid #334155;
         border-radius: 12px;
         padding: 12px;
       }
       .panel h1 {
         font-size: 15px;
         font-weight: bold;
-        color: #f8fafc;
         margin: 0 0 8px 0;
       }
       .panel li {
         font-size: 12px;
-        color: #cbd5e1;
       }
       .note {
         font-size: 11px;
-        color: #94a3b8;
         font-style: italic;
         margin-top: 8px;
       }
@@ -177,7 +146,6 @@
       }
       .toggle-row label {
         font-size: 12px;
-        color: #e2e8f0;
       }
 
       /* Avatar row: circular images (img + border-radius) */
@@ -190,36 +158,45 @@
       }
       .avatar {
         width: 44px;
-        background-color: #312e81;
         border-radius: 22px;
         padding: 3px;
       }
       .avatar-name {
         font-size: 11px;
-        color: #cbd5e1;
         text-align: center;
       }
 
       .status {
-        background-color: #052e16;
-        color: #4ade80;
         border-radius: 8px;
         padding: 8px;
         margin: 0 16px 12px 16px;
         font-size: 12px;
       }
       .footer {
-        background: radial-gradient(#475569, #0f172a);
-        color: #cbd5e1;
-        padding: 10px 16px;
+        margin-top: 0;  /* padding from theme.css, colors from "mode" */
       }
-      .footer label { color: #cbd5e1; }
+      /* Dark-mode switch: a checkbox with role=switch renders as an NSSwitch */
+      .mode-toggle {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+      }
+      .mode-toggle label {
+        font-size: 12px;
+        white-space: nowrap;  /* keep "Dark mode" on one line in the flex row */
+      }
     </style>
   </head>
-  <body>
+  <body class="page-modern">
     <div class="topbar">
       <label class="brand">AppKitty Studio</label>
       <button type="button" data-action="modernGetStarted:">Get started</button>
+      <!-- Light/Dark: <input type="checkbox" role="switch"> → NSSwitch -->
+      <div class="mode-toggle">
+        <input type="checkbox" role="switch" id="modeSwitch" value="true" data-action="toggleMode:" />
+        <label>Dark</label>
+      </div>
       <button type="button" data-action="backToPilot:">← Pilot page</button>
     </div>
 
@@ -227,7 +204,7 @@
       <h1>Modern design, zero layout code</h1>
       <label class="hero-sub">This screen is one HTML file: gradients, rounded cards, flex rows, pill badges and circular avatars — all mapped to AppKit.</label>
       <div class="cta">
-        <button type="button" class="btn-primary" data-action="modernGetStarted:">Create project</button>
+        <button type="button" class="btn-primary btn-hero" data-action="modernGetStarted:">Create project</button>
         <button type="button" class="btn-ghost" data-action="modernDocs:">Docs</button>
       </div>
     </div>

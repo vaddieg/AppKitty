@@ -1,0 +1,61 @@
+/* AppKitty demo — DARK palette (the default).
+   Registered app-wide as the "mode" sheet; every color of both demo pages
+   lives here so Light/Dark is a pure sheet swap. Structure (sizes, fonts,
+   flex, radii, paddings) stays in theme.css and the pages' own <style>. */
+
+/* Shared accents */
+.btn-primary { background-color: #6366f1; color: #ffffff; }
+.btn-ghost   { background-color: #312e81; color: #e0e7ff; }
+.status      { color: #1a7f37; background-color: #ecfdf5; }
+.footer      { background: radial-gradient(#475569, #0f172a); color: #cbd5e1; }
+.footer label { color: #cbd5e1; }
+
+/* Mode-switch caption (window appearance stays light, so
+   adaptive labelColor would be wrong on dark pages) */
+.page-web .mode-toggle label, .page-modern .mode-toggle label { color: #e2e8f0; }
+
+/* web.html */
+.page-web { background-color: #2a3450; background-image: url(bg.svg); }
+.page-web .header { background: linear-gradient(90deg, #1e293b, #4338ca); }
+.page-web .brand { color: #f8fafc; }
+.page-web .nav { background: linear-gradient(180deg, #334155, #1e293b); }
+.page-web .nav button { background-color: #0f172a; color: #f8fafc; }
+.page-web .nav .btn-primary { background-color: #6366f1; color: #ffffff; }
+.page-web .sidebar { background-color: #ffffff; border: 1px solid #d0d7de; }
+.page-web .side-title { color: #0f172a; }
+.page-web .side-note { color: #94a3b8; }
+.page-web th { color: #0f172a; }
+.page-web .panel { background-color: #ffffff; border: 1px solid #d0d7de; }
+.page-web .panel-title { color: #0f172a; }
+.page-web .panel-note { color: #94a3b8; }
+.page-web h1 { color: #f8fafc; }
+.page-web .lead { color: #b8c4dd; }
+.page-web .row { background-color: #eef2ff; }
+
+/* modern.html */
+.page-modern { background: linear-gradient(180deg, #0f172a, #1e1b4b); }
+.page-modern .brand { color: #e2e8f0; }
+.page-modern .topbar button { background-color: #1e293b; color: #e2e8f0; }
+.page-modern .hero { background: linear-gradient(135deg, #6366f1, #a855f7); }
+.page-modern .hero h1 { color: #ffffff; }
+.page-modern .hero-sub { color: #e9d5ff; }
+.page-modern .btn-hero { background-color: #f8fafc; color: #1e1b4b; }
+.page-modern .pill { background-color: #312e81; border: 1px solid #4338ca; }
+.page-modern .pill label { color: #c7d2fe; }
+.page-modern .pill-live { background-color: #052e16; border: 1px solid #16a34a; }
+.page-modern .pill-live label { color: #4ade80; }
+.page-modern .card { background-color: #1e293b; border: 1px solid #334155; }
+.page-modern .stat-num { color: #f8fafc; }
+.page-modern .stat-label { color: #94a3b8; }
+.page-modern .bar { background-color: #334155; }
+.page-modern .bar-green  { background-color: #22c55e; }
+.page-modern .bar-indigo { background-color: #6366f1; }
+.page-modern .bar-amber  { background-color: #f59e0b; }
+.page-modern .panel { background-color: #1e293b; border: 1px solid #334155; }
+.page-modern .panel h1 { color: #f8fafc; }
+.page-modern .panel li { color: #cbd5e1; }
+.page-modern .note { color: #94a3b8; }
+.page-modern .toggle-row label { color: #e2e8f0; }
+.page-modern .avatar { background-color: #312e81; }
+.page-modern .avatar-name { color: #cbd5e1; }
+.page-modern .status { background-color: #052e16; color: #4ade80; }

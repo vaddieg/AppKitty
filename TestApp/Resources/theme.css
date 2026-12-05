@@ -1,0 +1,16 @@
+/* AppKitty demo — shared STRUCTURE (colors live in the "mode" sheets,
+   theme-light.css / theme-dark.css, registered app-wide). */
+
+body {
+  font-family: "Helvetica Neue";
+  margin: 0;
+}
+
+.btn-primary,
+.btn-ghost {
+  border-radius: 8px;
+}
+
+.footer {
+  padding: 10px 16px;
+}

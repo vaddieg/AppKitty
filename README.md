@@ -59,7 +59,9 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `div` → `NSBox` (border/fill when styled) with a flipped content view
     - `label`/`span`/`p` → non-editable `NSTextField`
     - `button` → `NSButton`
-    - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`
+    - `input[type=text]` → editable `NSTextField`, `type=checkbox`/`radio` → `NSButton`;
+      `role="switch"` (ARIA) → `NSSwitch` — the HTML semantic equivalent of a
+      switch, since CSS has no property for one
     - `a` → borderless `NSButton` (link color + underline by default;
       `data-action` binds to the owner, `href="…"` opens in the default browser,
       hover shows the pointing hand)
@@ -125,6 +127,14 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     nested `<div>`s), toggle rows and circular avatars (`img` +
     `border-radius`). No layout code — the style block plus the markup are
     the whole implementation.
+  - `theme.css` — shared STRUCTURE (body font, button radii, footer padding);
+    linked by both pages via `<link rel="stylesheet">`.
+  - `theme-dark.css` / `theme-light.css` — the complete color palettes of both
+    pages, registered app-wide as the `"mode"` sheet. The **Light mode** /
+    **Dark mode** buttons swap the sheet and call `ak_relayout` (re-style +
+    re-layout) — no page reload.
+  - `AppDelegate` also registers a tiny sheet through `AKStyleRegistry`
+    (`.brand { font-style: italic; }`) to demonstrate the app-wide API.
   - Page switching: the **Modern** button in `web.html` (and the **← Pilot
     page** button in `modern.html`) load the other page into the same window.
     The entire navigation is one small action — build a fresh controller with
@@ -142,6 +152,67 @@ open build/Debug/AppKittyTest.app
 The app prints the built hierarchy, the `elementById` table and the root frame
 to the log. On the pilot page, typing in the email field and clicking **Subscribe** updates the status label; the **Modern** button swaps the window
 to the modern dashboard, and **← Pilot page** switches back.
+
+For render verification (screenshots without a display), the pilot supports
+environment variables: `AK_PAGE=web|modern` (which page to open) and
+`AK_SNAPSHOT=/tmp/x.png` (render the content view to PNG and exit; with
+`AK_TOGGLED=1` it also fires the page's Light/Dark toggle and writes a
+`*-toggled.png`).
+
+```sh
+AK_PAGE=modern AK_SNAPSHOT=/tmp/modern.png AppKittyTest.app/Contents/MacOS/AppKittyTest
+```
+
+## Shared stylesheets & Light/Dark mode
+
+Application views normally follow one design, so styles can live in one place:
+
+```html
+<head>
+  <!-- Shared structure, resolved like <img src> (bundle → absolute →
+       document-relative) and applied before the page's own rules -->
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    /* page-specific STRUCTURE — colors win over theme.css at equal
+       specificity */
+  </style>
+</head>
+```
+
+**Separation used by the demo:** `theme.css` + each page's `<style>` hold
+structure only (sizes, fonts, flex, radii, paddings); every color lives in
+the app-wide `"mode"` sheet (`theme-light.css` / `theme-dark.css`), scoped
+per page with the `body` classes (`.page-web …`, `.page-modern …`). The
+Light/Dark buttons are therefore a two-line swap:
+
+```objc
+[AKStyleRegistry.sharedRegistry registerCSS:lightCss named:@"mode"];  // same name = replace
+[self ak_relayout];  // now re-styles the whole tree, then re-layouts
+```
+
+`ak_relayout` is a full refresh: it re-parses the merged CSS
+(registry sheets → `<link>`/`<style>` → inline), re-resolves every element
+from the metadata recorded at parse time, re-applies the styles and re-runs
+the layout pass. Structural CSS (`display:none`, `overflow`,
+`min-width/min-height`) is not re-evaluated — it describes how the tree was
+built.
+
+Registry API (`AKStyleRegistry` in `AKStyle.h`):
+
+```objc
+[AKStyleRegistry.sharedRegistry registerCSS:@".brand { font-style: italic; }"
+                                      named:@"pilot-tweaks"];
+```
+
+- Sheets are keyed by name; re-registering a name replaces the sheet (a
+  runtime theme swap) and takes effect on the next parse **or** the next
+  `ak_relayout` of an already-built page.
+- Cascade order: registry sheets → `<link>` stylesheets and `<style>` blocks
+  in document order → inline `style="…"` (inline always wins).
+- Specificity is approximate (as everywhere else in AppKitty): rules are
+  merged in stream order, so a descendant selector like `.nav button` can
+  beat a plain class from an earlier sheet — use a more specific selector
+  (`.nav .btn-primary`) or repeat the rule in the page's own `<style>`.
 
 ## Tables
 
@@ -173,6 +244,19 @@ to the modern dashboard, and **← Pilot page** switches back.
 
 ## Notes / PoC scope
 
+- **Styled buttons** (`background-color` on a push `<button>`): drawn as a
+  flat (`bordered = NO` — which also suppresses the hosted SwiftUI capsule)
+  `NSButton` whose background, rounded corners and border are painted on the
+  button's own `CALayer`, with the title recolored via an attributed title.
+  Recent macOS hosts `NSButton` in a SwiftUI-backed view that ignores
+  `bezelColor`/`contentTintColor` and paints its own capsule even when the
+  cell is bezeled — `bordered = NO` is the reliable suppression.
+  CSS `padding` on buttons enlarges the fitted title rect
+  (clickable pill, centered title); checkboxes/radios keep native chrome.
+  Press feedback is drawn by the framework (`AKFlatButton` darkens the layer
+  fill for the duration of the press — the suppressed hosted capsule no
+  longer provides one).
+
 - Binding attributes use the unified, HTML5-valid names `data-outlet` /
   `data-action` (plus the table-only `data-datasource` / `data-delegate`).
 - Minimum window size: declare `body { min-width: 480px; min-height: 400px; }`
@@ -190,7 +274,10 @@ to the modern dashboard, and **← Pilot page** switches back.
 - `flex-wrap`, `flex-grow`/`flex-shrink` factors, `flex-basis` and the
   `*-reverse` directions are not implemented.
 - HTML must be well-formed (XML-compatible); `<style>` blocks are collected and
-  applied to following elements.
+  applied to following elements. Beware: `<` / unquoted attribute values inside
+  CSS comments still break the XML parse.
+- CSS selector lists (`.btn-primary, .btn-ghost { … }`) are supported — one
+  rule per comma-separated part, stream order preserved.
 - `elementById` is stored on the owner via `objc_setAssociatedObject`, so no
   `NSViewController` subclassing is required.
 - Static framework + `-ObjC` link flag ensure the category is loaded.

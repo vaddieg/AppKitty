@@ -51,6 +51,12 @@ extern const void *const AKRelayoutBlockKey;
 /// normally don't call this directly.
 - (void)ak_relayoutRoot:(NSView *)root;
 
+/// Re-resolve every element's style from the current stylesheets (registry
+/// sheets / <link> / <style> / inline) and re-apply it. Called by the
+/// category's ak_relayout before the layout pass; structural CSS
+/// (display:none, overflow, min-width/height) is not re-evaluated.
+- (void)ak_restyleRoot:(NSView *)root;
+
 @end
 
 NS_ASSUME_NONNULL_END

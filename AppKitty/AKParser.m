@@ -147,11 +147,38 @@ NSString * const AKErrorDomain = @"AppKitty";
 }
 @end
 
+// Flat push button with its own press feedback. Styled buttons (`bordered =
+// NO` + CALayer fill) have no hosted capsule to light up when pressed, so
+// the fill darkens for the duration of the press instead. Unstyled buttons
+// keep the native hosted appearance (and its native feedback) untouched.
+@interface AKFlatButton : NSButton
+@end
+
+@implementation AKFlatButton
+
+- (void)ak_setPressed:(BOOL)pressed {
+    AKStyle *s = (AKStyle *)objc_getAssociatedObject(self, (__bridge const void *)kAKStyleKey);
+    if (!s || !s.backgroundColor || self.layer == nil) return;  // styled only
+    NSColor *base = s.backgroundColor;
+    NSColor *dim = [base blendedColorWithFraction:0.18 ofColor:[NSColor blackColor]];
+    NSColor *fill = pressed ? (dim ?: base) : base;
+    self.layer.backgroundColor = fill.CGColor;
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    [self ak_setPressed:YES];
+    [super mouseDown:event];  // tracking loop: runs until the mouse is released
+    [self ak_setPressed:NO];
+}
+
+@end
+
 #pragma mark - AKParser
 
 @interface AKParser () <NSXMLParserDelegate>
 @property (nonatomic, strong) AKStylesheet *sheet;
-@property (nonatomic, strong) NSMutableString *cssBuffer;
+@property (nonatomic, strong) NSMutableString *cssBuffer;   // registry + page CSS (sheet source)
+@property (nonatomic, strong) NSMutableString *pageCSS;     // <style>/<link> CSS only
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSView *> *elementById;
 @property (nonatomic, strong) NSMutableArray<AKCtx *> *stack;
 @property (nonatomic, weak) id owner;
@@ -165,6 +192,21 @@ NSString * const AKErrorDomain = @"AppKitty";
 @end
 
 static const void *kAKPendingMaskKey = &kAKPendingMaskKey;
+
+// Per-view element metadata (see -ak_restyleRoot:): everything needed to
+// re-resolve the element's style from the current stylesheet — the ancestor
+// token chain, its own id/classes and its inline style attribute.
+@interface AKElementMeta : NSObject
+@property (nonatomic, copy, nullable) NSString *tag;
+@property (nonatomic, copy, nullable) NSArray<NSString *> *classes;
+@property (nonatomic, copy, nullable) NSString *elementId;
+@property (nonatomic, copy, nullable) NSArray<NSString *> *ancestorTokens;
+@property (nonatomic, copy, nullable) NSString *inlineCSS;
+@end
+@implementation AKElementMeta
+@end
+
+static const void *kAKMetaKey = &kAKMetaKey;
 
 const void *const AKRelayoutBlockKey = &AKRelayoutBlockKey;
 
@@ -212,7 +254,11 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
                         owner:(id)owner
                         error:(NSError **)error {
     self.owner = owner;
+    self.pageCSS = [NSMutableString string];
     self.cssBuffer = [NSMutableString string];
+    // Registry sheets are (re)merged on every sheet change; the page's own
+    // <style>/<link> rules come after them and win at equal specificity.
+    [self ak_sheetChanged];
     self.elementById = [NSMutableDictionary dictionary];
     self.stack = [NSMutableArray array];
     self.failed = NO;
@@ -281,9 +327,30 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         return;
     }
 
+    // <link rel="stylesheet" href="…"> — an external stylesheet, resolved
+    // like <img src> (bundle → absolute → document-relative) and merged
+    // into the same rule pipeline (page order wins over registered sheets).
+    if ([tag isEqualToString:@"link"] &&
+        [attributes[@"rel"].lowercaseString containsString:@"stylesheet"]) {
+        NSString *href = attributes[@"href"];
+        NSString *path = [self ak_resourcePathForSrc:href];
+        NSString *css = path ? [NSString stringWithContentsOfFile:path
+                                                         encoding:NSUTF8StringEncoding
+                                                            error:NULL]
+                            : nil;
+        if (css.length > 0) {
+            [self.pageCSS appendFormat:@"\n/* %@ */\n%@", href, css];
+            [self ak_sheetChanged];
+        } else {
+            NSLog(@"AppKitty: stylesheet '%@' not found or unreadable", href);
+        }
+        [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
+        return;
+    }
+
     // Structural tags: transparent pass-through containers.
     if ([tag isEqualToString:@"html"] || [tag isEqualToString:@"head"] || [tag isEqualToString:@"form"] ||
-        [tag isEqualToString:@"title"] || [tag isEqualToString:@"meta"] || [tag isEqualToString:@"link"] ||
+        [tag isEqualToString:@"title"] || [tag isEqualToString:@"meta"] ||
         [tag isEqualToString:@"ul"] || [tag isEqualToString:@"ol"] || [tag isEqualToString:@"option"]) {
         [self ak_pushCtx:tag host:top.host style:[AKStyle new] classes:nil];
         return;
@@ -306,6 +373,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if ([tag isEqualToString:@"body"]) {
         self.rootView = [self ak_makeContainer:style withBorder:(style.borderWidth > 0 || style.backgroundColor != nil)];
         [self ak_applyStyle:style toView:self.rootView];
+        [self ak_setMeta:tag id:eid classes:classes inlineCSS:attributes[@"style"] onView:self.rootView];
         [self ak_pushCtx:tag host:[self ak_contentHost:self.rootView] style:style classes:classes];
         return;
     }
@@ -341,6 +409,10 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     [top.host addSubview:view positioned:NSWindowAbove relativeTo:nil];
     [self ak_applyStyle:style toView:view];
 
+    // Record the element metadata so -ak_restyleRoot: can re-resolve this
+    // element's style later (registry edits / theme swaps) without re-parsing.
+    [self ak_setMeta:tag id:eid classes:classes inlineCSS:attributes[@"style"] onView:view];
+
     // Register / bind.
     if (eid.length > 0) self.elementById[eid] = view;
     [self ak_bindAttributes:attributes toView:view];
@@ -355,6 +427,13 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 /// Style for the current element, with the ancestor chain (for descendant
 /// selectors like ".nav button"). Inline `style=` is merged by the caller.
 - (nullable AKStyle *)ak_resolveStyle:(NSString *)tag id:(nullable NSString *)eid classes:(NSArray<NSString *> *)classes {
+    return [self.sheet ak_styleForTag:tag id:eid classes:classes ancestorTokens:[self ak_ancestorTokens]];
+}
+
+/// Ancestor token chain for the currently open elements: one "tag" token and
+/// one ".class" token per ancestor (outermost first) — descendant selectors
+/// match against it.
+- (NSMutableArray<NSString *> *)ak_ancestorTokens {
     NSMutableArray<NSString *> *anc = [NSMutableArray array];
     for (AKCtx *ctx in self.stack) {
         if (ctx.tag.length > 0) [anc addObject:ctx.tag];
@@ -362,14 +441,40 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
             [anc addObject:[@"." stringByAppendingString:c.lowercaseString]];
         }
     }
-    return [self.sheet ak_styleForTag:tag id:eid classes:classes ancestorTokens:anc];
+    return anc;
+}
+
+- (void)ak_setMeta:(NSString *)tag id:(nullable NSString *)eid classes:(NSArray<NSString *> *)classes
+          inlineCSS:(nullable NSString *)inlineCSS onView:(NSView *)view {
+    AKElementMeta *meta = [AKElementMeta new];
+    meta.tag = tag;
+    meta.classes = classes;
+    meta.elementId = eid;
+    meta.ancestorTokens = [self ak_ancestorTokens];
+    meta.inlineCSS = inlineCSS;
+    objc_setAssociatedObject(view, kAKMetaKey, meta, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+/// Rebuild the merged CSS (registry sheets first, then the page's own
+/// <style>/<link> rules) and re-parse the sheet. Called at load, whenever a
+/// stylesheet is added, and from -ak_restyleRoot: (registry edits show up
+/// on the next refresh without re-parsing the HTML).
+- (void)ak_sheetChanged {
+    NSMutableString *full = [NSMutableString string];
+    for (NSString *name in AKStyleRegistry.sharedRegistry.sheetNames) {
+        NSString *css = [AKStyleRegistry.sharedRegistry cssNamed:name];
+        if (css.length > 0) [full appendFormat:@"\n/* %@ */\n%@", name, css];
+    }
+    if (self.pageCSS.length > 0) [full appendString:self.pageCSS];
+    self.cssBuffer = full;
+    self.sheet = full.length > 0 ? [[AKStylesheet alloc] initWithCSS:full] : nil;
 }
 
 - (void)parser:(NSXMLParser *)parser foundCharacters:(NSString *)string {
     AKCtx *ctx = self.stack.lastObject;
     if (ctx.skip) return;
     if (ctx.isStyleTag) {
-        [self.cssBuffer appendString:string];
+        [self.pageCSS appendString:string];
     } else {
         [ctx.text appendString:string];
     }
@@ -381,7 +486,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     AKCtx *ctx = self.stack.lastObject;
     [self.stack removeLastObject];
     if (ctx.isStyleTag) {
-        self.sheet = [[AKStylesheet alloc] initWithCSS:self.cssBuffer];
+        [self ak_sheetChanged];
         return;
     }
 
@@ -437,7 +542,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     } else if ([view isKindOfClass:NSButton.class]) {
         NSButton *b = (NSButton *)view;
         if (b.title.length == 0) b.title = trimmed;
-        [self ak_applyButtonTitleColor:b];
+        [self ak_applyButtonTitleColor:b fallback:nil];
     } else if ([view isKindOfClass:NSBox.class]) {
         // Text content of a block: render as a label child.
         NSTextField *label = [self ak_makeLabel:text style:ctx.style];
@@ -587,7 +692,8 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
 
     if ([tag isEqualToString:@"button"]) {
-        NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:NULL];
+        AKFlatButton *b = [[AKFlatButton alloc] initWithFrame:NSZeroRect];
+        b.title = @"";
         b.bezelStyle = NSBezelStyleRounded;
         return b;
     }
@@ -603,16 +709,25 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 }
 
 /// <input> — type → button builder; anything else is a text field.
+/// <input type="checkbox" role="switch"> renders as an NSSwitch (the HTML
+/// semantic equivalent — there is no CSS property for a switch; ARIA's
+/// role="switch" is the standard way to mark one).
 - (NSView *)ak_viewForInput:(NSDictionary<NSString *, NSString *> *)a {
+    BOOL isOn = [a[@"value"] isEqualToString:@"true"] || [a[@"value"] isEqualToString:@"checked"] || a[@"checked"] != nil;
+    if ([a[@"role"].lowercaseString isEqualToString:@"switch"]) {
+        NSSwitch *sw = [[NSSwitch alloc] initWithFrame:NSZeroRect];
+        if (isOn) sw.state = NSControlStateValueOn;
+        return sw;
+    }
     NSButton *(^checkbox)(NSDictionary<NSString *, NSString *> *) = ^(NSDictionary<NSString *, NSString *> *a) {
         NSButton *b = [NSButton checkboxWithTitle:@"" target:nil action:NULL];
-        if ([a[@"value"] isEqualToString:@"true"] || [a[@"value"] isEqualToString:@"checked"] || a[@"checked"]) b.state = NSControlStateValueOn;
+        if (isOn) b.state = NSControlStateValueOn;
         return b;
     };
     NSDictionary<NSString *, id> *buttons = @{
         @"checkbox": checkbox,
         @"radio":  ^{ return [NSButton radioButtonWithTitle:@"" target:nil action:NULL]; },
-        @"button": ^{ return [NSButton buttonWithTitle:@"" target:nil action:NULL]; },
+        @"button":  ^{ AKFlatButton *b = [[AKFlatButton alloc] initWithFrame:NSZeroRect]; b.title = @""; return b; },
     };
     NSString *type = (a[@"type"] ?: @"text").lowercaseString;
     id (^build)(NSDictionary<NSString *, NSString *> *) = buttons[type];
@@ -686,7 +801,10 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 
 #pragma mark - Resources
 
-- (NSImage *)ak_imageForSrc:(NSString *)src {
+/// Resolve a resource reference the way <img src> / <link href> do:
+/// 1) bundle resources (main bundle, then the framework bundle),
+/// 2) absolute paths, 3) paths relative to the HTML document.
+- (nullable NSString *)ak_resourcePathForSrc:(NSString *)src {
     if (src.length == 0) return nil;
 
     // Split "icon.png" into ("icon", "png"); bare names get a nil type.
@@ -705,37 +823,69 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     for (NSBundle *bundle in bundles) {
         NSString *path = type ? [bundle pathForResource:name ofType:type] : nil;
         if (!path && !type) {
-            for (NSString *t in @[@"png", @"pdf", @"svg", @"tiff", @"icns"]) {
+            for (NSString *t in @[@"png", @"pdf", @"svg", @"tiff", @"icns", @"css"]) {
                 path = [bundle pathForResource:name ofType:t];
                 if (path) break;
             }
         }
-        if (path) {
-            NSImage *image = [[NSImage alloc] initWithContentsOfFile:path];
-            if (image) return image;
-        }
+        if (path) return path;
     }
 
     // 2) Absolute path (explicit file reference outside the bundle).
-    if ([src hasPrefix:@"/"]) {
-        NSImage *image = [[NSImage alloc] initWithContentsOfFile:src];
-        if (image) return image;
-    }
+    if ([src hasPrefix:@"/"] && [NSFileManager.defaultManager fileExistsAtPath:src]) return src;
 
-    // 3) Relative to the HTML document (dev convenience; not needed for
-    //    built-in resources).
+    // 3) Relative to the HTML document (dev convenience).
     if (self.baseURLString.length > 0) {
         NSString *path = [self.baseURLString stringByAppendingPathComponent:src];
-        NSImage *image = [[NSImage alloc] initWithContentsOfFile:path];
-        if (image) return image;
+        if ([NSFileManager.defaultManager fileExistsAtPath:path]) return path;
     }
-    NSLog(@"AppKitty: image resource '%@' not found", src);
     return nil;
+}
+
+- (NSImage *)ak_imageForSrc:(NSString *)src {
+    NSString *path = [self ak_resourcePathForSrc:src];
+    if (!path) {
+        NSLog(@"AppKitty: image resource '%@' not found", src);
+        return nil;
+    }
+    return [[NSImage alloc] initWithContentsOfFile:path];
 }
 
 #pragma mark - Styling
 
+// Push button (not a checkbox/radio): the styled-button treatment (flat
+// title + CALayer background) and CSS padding sizing apply to these only.
+static BOOL AKIsPushButton(NSButton *b) {
+    NSButtonCell *cell = (NSButtonCell *)b.cell;
+    if (![cell isKindOfClass:NSButtonCell.class]) return YES;
+    return cell.type != NSButtonTypeSwitch && cell.type != NSButtonTypeRadio;
+}
+
+// Horizontal CSS padding a push button adds around its fitted title.
+static CGFloat AKButtonPadX(NSView *child, AKStyle *cs) {
+    if (![child isKindOfClass:NSButton.class] || !AKIsPushButton((NSButton *)child)) return 0;
+    return cs.paddingLeft + cs.paddingRight;
+}
+
+// sizeToFit for a layout item, with a floor for switches: hosted switch
+// controls under-report their intrinsic size, which renders a squashed
+// pill — enforce native-switch proportions instead.
+static NSSize AKControlFit(NSView *child) {
+    if ([child isKindOfClass:NSControl.class]) [(NSControl *)child sizeToFit];
+    NSSize fit = child.frame.size;
+    BOOL isSwitch = [child isKindOfClass:NSSwitch.class]
+        || ([child isKindOfClass:NSButton.class]
+            && [(NSButtonCell *)((NSButton *)child).cell isKindOfClass:NSButtonCell.class]
+            && ((NSButtonCell *)((NSButton *)child).cell).type == NSButtonTypeSwitch);
+    if (isSwitch) fit = NSMakeSize(MAX(fit.width, 40), MAX(fit.height, 24));
+    return fit;
+}
+
 - (void)ak_applyStyle:(AKStyle *)s toView:(NSView *)v {
+    // Publish the style FIRST: later branches (button title coloring) read
+    // it back via -ak_styleOf: — applying it last would style with the
+    // previous sheet's values on a re-style pass.
+    objc_setAssociatedObject(v, (__bridge const void *)kAKStyleKey, s, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if ([v isKindOfClass:NSBox.class]) {
         NSBox *box = (NSBox *)v;
         // The border and the rounded corners are drawn by the box's layer,
@@ -779,9 +929,29 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if ([v isKindOfClass:NSButton.class]) {
         NSButton *b = (NSButton *)v;
         b.font = [s ak_font];
-        b.contentTintColor = s.textColor;
-        if (s.backgroundColor) b.bezelColor = s.backgroundColor;
-        [self ak_applyButtonTitleColor:b];
+        if (s.backgroundColor && AKIsPushButton(b)) {
+            // Styled push button: the background is drawn on the button's own
+            // CALayer with a flat (borderless) title — recent macOS buttons
+            // are SwiftUI-hosted and ignore bezelColor/contentTintColor.
+            // The button-level `bordered = NO` is the key to suppressing the
+            // hosted capsule (cell.bezeled = NO alone does not).
+            b.bordered = NO;
+            b.cell.bezeled = NO;
+            b.wantsLayer = YES;
+            if (b.layer) {
+                b.layer.backgroundColor = [s.backgroundColor CGColor];
+                b.layer.cornerRadius = s.borderRadius;
+                if (s.borderWidth > 0) {
+                    b.layer.borderWidth = s.borderWidth;
+                    b.layer.borderColor = s.borderColor ? [s.borderColor CGColor] : NULL;
+                }
+            }
+            [self ak_applyButtonTitleColor:b fallback:[NSColor labelColor]];
+        } else {
+            b.contentTintColor = s.textColor;
+            if (s.backgroundColor) b.bezelColor = s.backgroundColor;  // legacy bezel path
+            [self ak_applyButtonTitleColor:b fallback:nil];
+        }
     }
     if ([v isKindOfClass:NSScrollView.class]) {
         NSScrollView *sv = (NSScrollView *)v;
@@ -797,11 +967,10 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     // Appearance: background image, gradient background (CAGradientLayer),
     // rounded corners, and the pointing-hand hover cursor.
     if (s.backgroundImageSrc.length > 0) [self ak_applyBackgroundImage:s toView:v];
+    else [self ak_removeBackgroundImageInView:[self ak_gradientTarget:v]];  // a restyle may drop the image
     if (s.hasGradient) [self ak_applyGradient:s toView:v];
     if (s.borderRadius > 0) [self ak_applyCornerRadius:s toView:v];
     if (s.cursorPointer) [self ak_applyPointerCursor:v];
-
-    objc_setAssociatedObject(v, (__bridge const void *)kAKStyleKey, s, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 static const void *kAKHoverKey = &kAKHoverKey;
@@ -835,12 +1004,20 @@ static const void *kAKLinkKey = &kAKLinkKey;
         return;
     }
     NSView *target = [self ak_gradientTarget:v];
+    [self ak_removeBackgroundImageInView:target];  // restyles replace, not stack
     NSImageView *iv = [NSImageView new];
+    iv.identifier = @"ak.background";
     iv.image = image;
     iv.imageScaling = NSImageScaleAxesIndependently;
     iv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     iv.frame = target.bounds;
     [target addSubview:iv positioned:NSWindowBelow relativeTo:nil];
+}
+
+- (void)ak_removeBackgroundImageInView:(NSView *)v {
+    for (NSView *sub in [v.subviews copy]) {
+        if ([sub.identifier isEqualToString:@"ak.background"]) [sub removeFromSuperview];
+    }
 }
 
 - (void)ak_applyGradient:(AKStyle *)s toView:(NSView *)v {
@@ -898,11 +1075,13 @@ static const void *kAKLinkKey = &kAKLinkKey;
 
 /// A standard NSButton draws its title in the system label color; the only
 /// reliable way to recolor it is an attributed title.
-- (void)ak_applyButtonTitleColor:(NSButton *)b {
+- (void)ak_applyButtonTitleColor:(NSButton *)b fallback:(NSColor *)fallback {
     AKStyle *s = [self ak_styleOf:b];
-    if (!s || !s.textColor || b.title.length == 0) return;
+    if (!s) return;
+    NSColor *fg = s.textColor ?: fallback;
+    if (!fg || b.title.length == 0) return;
     NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
-    attrs[NSForegroundColorAttributeName] = s.textColor;
+    attrs[NSForegroundColorAttributeName] = fg;
     NSFont *font = [s ak_font];
     if (font) attrs[NSFontAttributeName] = font;
     if (s.textDecorationUnderline) attrs[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleSingle);
@@ -1115,8 +1294,8 @@ static const void *kAKLinkKey = &kAKLinkKey;
         if ([child isKindOfClass:NSControl.class]) {
             [(NSControl *)child sizeToFit];
         }
-        NSSize fit = child.frame.size;
-        CGFloat w = cs.hasWidth ? cs.width : fit.width;
+        NSSize fit = AKControlFit(child);
+        CGFloat w = cs.hasWidth ? cs.width : fit.width + AKButtonPadX(child, cs);
         if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
         CGFloat h = cs.hasHeight ? cs.height
                                  : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
@@ -1151,6 +1330,20 @@ static const void *kAKLinkKey = &kAKLinkKey;
     if ([child isKindOfClass:NSScrollView.class]) return cs.hasWidth ? cs.width : 300;
     if ([child isKindOfClass:NSBox.class]) {
         NSView *chost = [self ak_contentHost:child];
+        if (cs.isFlex && !cs.flexDirectionColumn) {
+            // Flex ROW: natural width is the SUM of the items plus the gaps
+            // (the max-of-children rule below is for column/vertical boxes).
+            CGFloat sum = 0;
+            NSUInteger n = 0;
+            for (NSView *c in [chost subviews]) {
+                AKStyle *ccs = [self ak_styleOf:c];
+                if (!ccs) continue;
+                sum += [self ak_naturalWidth:c cs:ccs];
+                n++;
+            }
+            if (n > 1) sum += cs.gap * (n - 1);
+            return sum + cs.paddingLeft + cs.paddingRight + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
+        }
         CGFloat maxChild = 0;
         for (NSView *c in [chost subviews]) {
             AKStyle *ccs = [self ak_styleOf:c];
@@ -1158,13 +1351,13 @@ static const void *kAKLinkKey = &kAKLinkKey;
         }
         return maxChild + cs.paddingLeft + cs.paddingRight + (cs.borderWidth > 0 ? 2 * cs.borderWidth : 0);
     }
-    if ([child isKindOfClass:NSControl.class]) [(NSControl *)child sizeToFit];
+    NSSize fit = AKControlFit(child);
     if (cs.hasWidth) return cs.width;
     if ([child isKindOfClass:NSImageView.class]) {
         NSImage *img = [(NSImageView *)child image];
         if (img && img.size.width > 0) return img.size.width;
     }
-    return MAX(10, child.frame.size.width);
+    return MAX(10, fit.width + AKButtonPadX(child, cs));
 }
 
 /// Shared sizing for vertical / flex-column items (NSBox recurses).
@@ -1202,7 +1395,7 @@ static const void *kAKLinkKey = &kAKLinkKey;
     if ([child isKindOfClass:NSControl.class]) {
         [(NSControl *)child sizeToFit];
     }
-    NSSize fit = child.frame.size;
+    NSSize fit = AKControlFit(child);
     // Labels are block-level: start at the container's available
     // width (minus margins) so the WidthSizable mask can then shrink
     // or grow them purely via autoresizing — no re-layout needed.
@@ -1210,10 +1403,11 @@ static const void *kAKLinkKey = &kAKLinkKey;
     BOOL isLabel = [child isKindOfClass:NSTextField.class]
         && (![(NSTextField *)child isEditable] || objc_getAssociatedObject(child, kAKBlockViewKey));
     CGFloat w;
+    CGFloat buttonPadX = AKButtonPadX(child, cs);
     if (cs.hasWidth) w = cs.width;
     else if (isLabel && cs.whiteSpaceNowrap) w = MAX(10, fit.width);  // natural width, no wrap
     else if (isLabel) w = MAX(10, contentW - cs.marginLeft - cs.marginRight);
-    else w = cs.positionAbsolute ? fit.width : MIN(fit.width, MAX(10, contentW - cs.marginLeft - cs.marginRight));
+    else w = cs.positionAbsolute ? fit.width + buttonPadX : MIN(fit.width + buttonPadX, MAX(10, contentW - cs.marginLeft - cs.marginRight));
     if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
     CGFloat h;
     if (cs.hasHeight) h = cs.height;
@@ -1257,8 +1451,8 @@ static const void *kAKLinkKey = &kAKLinkKey;
     if ([child isKindOfClass:NSControl.class]) {
         [(NSControl *)child sizeToFit];
     }
-    NSSize fit = child.frame.size;
-    CGFloat w = cs.hasWidth ? cs.width : fit.width;
+    NSSize fit = AKControlFit(child);
+    CGFloat w = cs.hasWidth ? cs.width : fit.width + AKButtonPadX(child, cs);
     if (cs.hasMaxWidth) w = MIN(w, cs.maxWidth);
     CGFloat h = cs.hasHeight ? cs.height
                              : MAX(fit.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
@@ -1505,6 +1699,27 @@ static const void *kAKLinkKey = &kAKLinkKey;
 /// label heights, flex rows, container heights) and reset the root's height.
 /// The autoresizing masks are re-asserted so later window resizes delta from
 /// the new frames, exactly as after the initial layout.
+/// Re-resolve every styled element from the CURRENT stylesheets (registry
+/// sheets, <link>/<style> rules, inline styles) and re-apply it — the style
+/// half of -[NSViewController(AppKitty) ak_relayout]. Structural properties
+/// (display:none, overflow:scroll, min-width/height) are NOT re-evaluated:
+/// they describe how the tree was built, not how it looks.
+- (void)ak_restyleRoot:(NSView *)root {
+    [self ak_sheetChanged];
+    [self ak_restyleInView:root];
+}
+
+- (void)ak_restyleInView:(NSView *)view {
+    AKElementMeta *m = (AKElementMeta *)objc_getAssociatedObject(view, kAKMetaKey);
+    if (m) {
+        AKStyle *s = [self.sheet ak_styleForTag:m.tag id:m.elementId classes:m.classes
+                                 ancestorTokens:m.ancestorTokens] ?: [AKStyle new];
+        [s ak_mergeFrom:[AKStyle ak_styleFromInlineCSS:m.inlineCSS]];
+        [self ak_applyStyle:s toView:view];
+    }
+    for (NSView *sub in [view.subviews copy]) [self ak_restyleInView:sub];
+}
+
 - (void)ak_relayoutRoot:(NSView *)root {
     if (![root isKindOfClass:NSBox.class]) return;
     AKStyle *rs = [self ak_styleOf:root];

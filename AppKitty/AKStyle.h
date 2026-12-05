@@ -119,4 +119,28 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
                      ancestorTokens:(nullable NSArray<NSString *> *)ancestorTokens;
 @end
 
+/// App-wide stylesheet registry. Sheets registered here are applied to every
+/// page parsed afterwards, in registration order and *before* the page's own
+/// <style>/<link> rules — so a page always wins over a sheet at equal
+/// specificity. Re-registering a name replaces that sheet (runtime theme
+/// swap); pages already built are not restyled — the change takes effect on
+/// the next page load.
+@interface AKStyleRegistry : NSObject
+
++ (instancetype)sharedRegistry;
+
+/// Register (or replace, by |name|) a stylesheet from CSS text.
+- (void)registerCSS:(NSString *)css named:(NSString *)name;
+
+/// The CSS registered under |name|, or nil.
+- (nullable NSString *)cssNamed:(NSString *)name;
+
+/// Drop the sheet registered under |name|.
+- (void)removeSheetNamed:(NSString *)name;
+
+/// Registered sheet names, in registration order.
+@property (nonatomic, readonly) NSArray<NSString *> *sheetNames;
+
+@end
+
 NS_ASSUME_NONNULL_END

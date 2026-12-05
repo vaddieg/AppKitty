@@ -2,29 +2,24 @@
 <html>
   <head>
     <title>AppKitty — Web Page Demo</title>
+    <!-- Shared app theme (buttons, status strip, footer, body font) -->
+    <link rel="stylesheet" href="theme.css" />
     <style>
+      /* Page-specific STRUCTURE only — colors live in the "mode" sheets
+         (theme-light.css / theme-dark.css, registered app-wide). */
       body {
-        background-color: #2a3450;   /* fallback if the SVG fails to load */
-        background-image: url(bg.svg);  /* low-contrast backdrop, slightly
-                                           brighter than the top/bottom bars */
-        font-family: "Helvetica Neue";
-        margin: 0;
         min-width: 640px;   /* adopted as window.contentMinSize */
         min-height: 400px;
         overflow-y: scroll; /* page taller than the window -> vertical scroller */
       }
       .header {
-        background: linear-gradient(90deg, #1e293b, #4338ca);
-        color: #f8fafc;
         padding: 12px 16px;
       }
       .brand {
         font-size: 18px;
         font-weight: bold;
-        color: #f8fafc;
       }
       .nav {
-        background: linear-gradient(180deg, #334155, #1e293b);
         padding: 6px 16px;
         /* Flexbox: spread the nav items across the bar, vertically centered */
         display: flex;
@@ -32,10 +27,6 @@
         justify-content: space-between;
         align-items: center;
         gap: 8px;
-      }
-      .nav button {
-        background-color: #0f172a;
-        color: #f8fafc;
       }
 
       /* Two-column layout: sidebar + main, side by side */
@@ -50,60 +41,49 @@
       /* Sidebar column */
       .sidebar {
         width: 200px;
-        background-color: #ffffff;
-        border: 1px solid #d0d7de;
         border-radius: 12px;
         padding: 12px;
       }
       .side-title {
         font-size: 15px;
         font-weight: bold;
-        color: #0f172a;
         margin: 0 0 8px 0;
       }
       .side-note {
         font-size: 11px;
-        color: #94a3b8;
         font-style: italic;
         margin-top: 8px;
       }
 
       /* Table elements become NSTableViews in an NSScrollView;
          header-cell (th) styles become each column's prototype. */
-      th { font-size: 12px; font-weight: bold; color: #0f172a; }
+      th { font-size: 12px; font-weight: bold; }
 
       /* Main column */
       .main { width: 392px; }
       .panel-title {
         font-size: 14px;
         font-weight: bold;
-        color: #0f172a;
         margin-bottom: 6px;
       }
       .panel-note {
         font-size: 11px;
-        color: #94a3b8;
         margin-top: 6px;
       }
       h1 {
         font-size: 22px;
         font-weight: bold;
-        color: #f8fafc;  /* light: sits directly on the dark body backdrop */
         margin: 4px 0 8px 0;
       }
       .lead {
-        color: #b8c4dd;   /* light: sits directly on the dark body backdrop */
         margin-bottom: 10px;
       }
       .panel {
-        background-color: #ffffff;
-        border: 1px solid #d0d7de;
         border-radius: 12px;
         padding: 12px;
         margin: 0 0 12px 0;
       }
       .row {
-        background-color: #eef2ff;
         border-radius: 8px;
         padding: 8px;
         margin: 8px 0;
@@ -114,29 +94,31 @@
         gap: 10px;
       }
       .field {
-        background-color: #cffafe;
-      }
-      .btn-primary {
-        background-color: #6366f1;
-        color: #ffffff;
+        background-color: #cffafe;  /* mode-independent accent */
       }
       .status {
-        color: #1a7f37;
-        margin-top: 8px;
-        background-color: #ecfdf5;
+        margin-top: 8px;    /* colors from the "mode" sheet */
       }
       .footer {
-        background: radial-gradient(#475569, #0f172a);
-        color: #cbd5e1;
-        padding: 10px 16px;
-        margin-top: 8px;
+        margin-top: 8px;    /* padding from theme.css, colors from "mode" */
       }
-      .footer label {
-        color: #cbd5e1;
+      /* Dark-mode switch: a checkbox with role=switch renders as an NSSwitch */
+      .mode-toggle {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+      }
+      .mode-toggle label {
+        font-size: 12px;
+        white-space: nowrap;  /* keep "Dark mode" on one line in the flex row */
+      }
+      .nav button {
+        border-radius: 8px;   /* match the accent buttons */
       }
     </style>
   </head>
-  <body>
+  <body class="page-web">
     <div class="header">
       <label class="brand">AppKitty Cloud</label>
     </div>
@@ -147,6 +129,12 @@
       <button type="button" data-action="navDocs:">Docs</button>
       <button type="button" data-action="navPricing:">Pricing</button>
       <button type="button" data-outlet="signUpBtn" data-action="signUp:">Sign up</button>
+      <!-- Light/Dark: <input type="checkbox" role="switch"> → NSSwitch.
+           The action re-registers the "mode" sheet and re-applies. -->
+      <div class="mode-toggle">
+        <input type="checkbox" role="switch" id="modeSwitch" value="true" data-action="toggleMode:" />
+        <label>Dark</label>
+      </div>
       <!-- Loads a second HTML page into the same window — see
            -[TestViewController navModern:] (a few lines of code). -->
       <button type="button" class="btn-primary" data-action="navModern:">Modern</button>
@@ -190,7 +178,7 @@
           <div class="row">
             <label>Email:</label>
             <input type="text" id="emailField" data-outlet="emailField" data-action="emailEdited:"
-                   class="field" placeholder="you@example.com" style="width: 170px;" />
+                   class="field" placeholder="you@example.com" style="width: 150px;" />
             <button type="button" class="btn-primary" data-action="subscribe:">Subscribe</button>
           </div>
           <div class="row">

@@ -1,7 +1,13 @@
 #import "TestViewController.h"
 #import "NSViewController+AppKitty.h"
+#import "AKStyle.h"
 
 @implementation TestViewController
+
+// Light/Dark mode lives in the app-wide registry, not in this controller —
+// it survives page switches (a freshly parsed page picks up the current
+// "mode" sheet automatically).
+static BOOL sDarkMode = YES;
 
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -12,6 +18,9 @@
     self.statusLabel.textColor = [NSColor systemGreenColor];
 
     self.navHome.toolTip = @"Back to the front page";
+    // Programmatic styling through a bound outlet. (bezelColor is ignored by
+    // the hosted NSButton on recent macOS — the CSS layer-drawn path is what
+    // renders styled buttons; this line proves outlet access, nothing more.)
     self.signUpBtn.bezelColor = [NSColor systemGreenColor];
 
     self.emailField.placeholderString = @"ada@lovelace.dev";
@@ -58,6 +67,38 @@
         email.length > 0 ? [NSString stringWithFormat:@"Editing ended — email: %@", email]
                         : @"Editing ended — email cleared.";
     NSLog(@"AppKitty Test: emailEdited: '%@'", email);
+}
+
+#pragma mark - Light / Dark mode
+
+/// Swap the app-wide "mode" sheet and re-apply: re-register the other
+/// palette under the same name, then ak_relayout (which now re-styles the
+/// whole tree from the current sheets before re-laying it out).
+/// The sender is the role="switch" control (NSSwitch): ON = dark.
+- (IBAction)toggleMode:(id)sender {
+    if (sender) {
+        // NSControl doesn't declare -state (NSButton/NSSwitch do); KVC covers both.
+        sDarkMode = [[sender valueForKey:@"state"] integerValue] == NSControlStateValueOn;
+    }
+    NSString *file = sDarkMode ? @"theme-dark" : @"theme-light";
+    NSString *path = [[NSBundle mainBundle] pathForResource:file ofType:@"css"];
+    NSString *css = path ? [NSString stringWithContentsOfFile:path
+                                                     encoding:NSUTF8StringEncoding
+                                                        error:NULL]
+                        : nil;
+    if (css.length == 0) {
+        sDarkMode = !sDarkMode;  // roll back; nothing changed
+        NSLog(@"AppKitty Test: mode sheet '%@.css' not found", file);
+        return;
+    }
+    [AKStyleRegistry.sharedRegistry registerCSS:css named:@"mode"];
+    [self ak_relayout];
+
+    NSString *msg = [NSString stringWithFormat:@"%@ palette applied — one sheet swap + ak_relayout.",
+                     sDarkMode ? @"Dark" : @"Light"];
+    if (self.statusLabel) self.statusLabel.stringValue = msg;
+    if (self.modernStatus) self.modernStatus.stringValue = msg;
+    NSLog(@"AppKitty Test: toggleMode: -> %@", sDarkMode ? @"dark" : @"light");
 }
 
 #pragma mark - Page switching (web.html <-> modern.html)
