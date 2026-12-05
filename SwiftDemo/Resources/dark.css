@@ -1,0 +1,13 @@
+/* Dark override sheet — registered app-wide by AppController.toggleDark
+   (overriding tier: wins over app.css). The table card stays light on
+   purpose: NSTableView row text follows the window appearance. */
+
+.shell { background: #0f172a; }
+.side { background: #1e293b; border-color: #334155; }
+.brand { color: #f8fafc; }
+.side button { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+.switch-row label { color: #e2e8f0; }
+
+.screen h2 { color: #f8fafc; }
+.screen .toolbar input { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+.screen .muted { color: #cbd5e1; }

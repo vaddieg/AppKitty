@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Invoices</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<!-- View only. InvoicesController (Swift) feeds the table from the model
+     (data-datasource / data-delegate) and handles the two actions below. -->
+<body class="screen">
+  <h2>Invoices</h2>
+  <div class="toolbar">
+    <input type="text" placeholder="Search customer or id…"
+           data-outlet="searchField" data-action="filterChanged:" />
+    <button class="primary" data-action="addInvoice:">New invoice</button>
+  </div>
+  <!-- Columns come from the <th> row; rows come from the model. -->
+  <table data-outlet="invoiceTable" data-datasource="" data-delegate="">
+    <tr><th>#</th><th>Customer</th><th>Amount</th><th>Status</th></tr>
+  </table>
+  <label class="muted" data-outlet="statusLabel">Select a row…</label>
+</body>
+</html>

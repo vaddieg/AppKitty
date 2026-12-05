@@ -410,8 +410,11 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
 
     NSView *view = [self ak_viewForTag:tag attributes:attributes style:style];
-    if (!view) {  // unknown tag: treat as transparent container
+    if (!view) {  // unknown tag: treat as transparent container, but still
+                  // honor id / outlet / action bindings on the parent host
         NSLog(@"AppKitty: unsupported HTML element '<%@>' — rendered as a transparent container", tag);
+        if (eid.length > 0) self.elementById[eid] = top.host;
+        [self ak_bindAttributes:attributes toView:top.host];
         [self ak_pushCtx:tag host:top.host style:style classes:classes];
         return;
     }
@@ -644,7 +647,12 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 #pragma mark - View factory
 
 - (NSView *)ak_viewForTag:(NSString *)tag attributes:(NSDictionary<NSString *, NSString *> *)a style:(AKStyle *)s {
-    if ([tag isEqualToString:@"div"]) {
+    // div and the semantic block containers become nested boxes (children
+    // stay inside them instead of escaping into the parent's flow).
+    if ([tag isEqualToString:@"div"] || [tag isEqualToString:@"aside"] ||
+        [tag isEqualToString:@"nav"] || [tag isEqualToString:@"main"] ||
+        [tag isEqualToString:@"header"] || [tag isEqualToString:@"footer"] ||
+        [tag isEqualToString:@"section"] || [tag isEqualToString:@"article"]) {
         return [self ak_makeContainer:s withBorder:(s.borderWidth > 0 || s.backgroundColor != nil)];
     }
 
@@ -1215,8 +1223,13 @@ static const void *kAKLinkKey = &kAKLinkKey;
     if (n == 0) n = 1;
 
     for (NSInteger i = 0; i < n; i++) {
+        // Identifier = the <th> title when present (controllers match columns
+        // by identifier), else a stable generated name.
+        NSString *ident = (header && i < (NSInteger)header.count && header[i].length > 0)
+            ? header[i]
+            : [NSString stringWithFormat:@"ak.col%ld", (long)(i + 1)];
         NSTableColumn *col = [[NSTableColumn alloc]
-            initWithIdentifier:[NSString stringWithFormat:@"ak.col%ld", (long)(i + 1)]];
+            initWithIdentifier:ident];
         col.title = (header && i < (NSInteger)header.count) ? header[i]
             : [NSString stringWithFormat:@"Column %ld", (long)(i + 1)];
         AKStyle *cs = (i < (NSInteger)ctx.headerStyles.count) ? ctx.headerStyles[i] : nil;
@@ -1256,6 +1269,12 @@ static const void *kAKLinkKey = &kAKLinkKey;
     }
 
     if (ctx.wantsOwnerDelegate && self.owner) tv.delegate = self.owner;
+
+    // Tables are styled as light "cards" by the page CSS; row backgrounds
+    // and the header otherwise follow the window appearance (dark rows with
+    // dark CSS text in dark mode). Pin the table to the light appearance so
+    // its chrome always matches its card styling.
+    tv.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
 
     // The header was created 0×0 before the columns existed; give it its
     // height now (it keeps the width via the table's auto-layout of the

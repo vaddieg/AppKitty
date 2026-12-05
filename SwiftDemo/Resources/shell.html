@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Acme — Swift + AppKitty</title>
+  <!-- One global stylesheet; every screen links the same file. -->
+  <link rel="stylesheet" href="app.css" />
+</head>
+<!-- Shell view: sidebar + content host. AppController (Swift) swaps child
+     screen controllers into #content; nothing else on this page is dynamic. -->
+<body class="shell">
+  <aside class="side">
+    <h1 class="brand">Acme</h1>
+    <nav>
+      <button data-action="showInvoices:">Invoices</button>
+      <button data-action="showCustomers:">Customers</button>
+    </nav>
+    <div class="switch-row">
+      <input type="checkbox" role="switch" data-action="toggleDark:" />
+      <label>Dark</label>
+    </div>
+  </aside>
+  <main id="content" class="content" data-outlet="contentHost"></main>
+</body>
+</html>

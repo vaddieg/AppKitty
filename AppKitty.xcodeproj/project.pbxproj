@@ -22,12 +22,24 @@
 		B00000000000000000030 /* modern.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000030 /* modern.html */; };
 		B00000000000000000040 /* theme.css in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000040 /* theme.css */; };
 		B00000000000000000070 /* ShowcaseViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = F00000000000000000071 /* ShowcaseViewController.m */; };
+B00000000000000000050 /* AppKitty.h in Headers */ = {isa = PBXBuildFile; fileRef = F00000000000000000050 /* AppKitty.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		B00000000000000000072 /* login.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000072 /* login.html */; };
 		B00000000000000000073 /* shell.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000073 /* shell.html */; };
 		B00000000000000000074 /* dashboard.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000074 /* dashboard.html */; };
 		B00000000000000000075 /* reports.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000075 /* reports.html */; };
 		B00000000000000000076 /* settings.html in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000076 /* settings.html */; };
 		B00000000000000000060 /* theme-light.css in Resources */ = {isa = PBXBuildFile; fileRef = F00000000000000000060 /* theme-light.css */; };
+		B10000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000001 /* main.swift */; };
+		B10000000000000000002 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000002 /* AppDelegate.swift */; };
+		B10000000000000000003 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000003 /* Models.swift */; };
+		B10000000000000000004 /* AppController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000004 /* AppController.swift */; };
+		B10000000000000000005 /* InvoicesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000005 /* InvoicesController.swift */; };
+		B10000000000000000006 /* CustomersController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F10000000000000000006 /* CustomersController.swift */; };
+		B10000000000000000007 /* shell.html in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000007 /* shell.html */; };
+		B10000000000000000008 /* invoices.html in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000008 /* invoices.html */; };
+		B10000000000000000009 /* customers.html in Resources */ = {isa = PBXBuildFile; fileRef = F10000000000000000009 /* customers.html */; };
+		B1000000000000000000A /* app.css in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000A /* app.css */; };
+		B1000000000000000000B /* dark.css in Resources */ = {isa = PBXBuildFile; fileRef = F1000000000000000000B /* dark.css */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +84,19 @@
 		F00000000000000000012 /* AKTable.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AKTable.h; sourceTree = "<group>"; };
 		F00000000000000000020 /* bg.svg */ = {isa = PBXFileReference; lastKnownFileType = image.svg; path = bg.svg; sourceTree = "<group>"; };
 		F00000000000000000013 /* AKTable.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AKTable.m; sourceTree = "<group>"; };
+F00000000000000000050 /* AppKitty.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AppKitty.h; sourceTree = "<group>"; };
+		F10000000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		F10000000000000000002 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		F10000000000000000003 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F10000000000000000004 /* AppController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppController.swift; sourceTree = "<group>"; };
+		F10000000000000000005 /* InvoicesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InvoicesController.swift; sourceTree = "<group>"; };
+		F10000000000000000006 /* CustomersController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomersController.swift; sourceTree = "<group>"; };
+		F10000000000000000007 /* shell.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = shell.html; sourceTree = "<group>"; };
+		F10000000000000000008 /* invoices.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = invoices.html; sourceTree = "<group>"; };
+		F10000000000000000009 /* customers.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = customers.html; sourceTree = "<group>"; };
+		F1000000000000000000A /* app.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = app.css; sourceTree = "<group>"; };
+		F1000000000000000000B /* dark.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = dark.css; sourceTree = "<group>"; };
+		F1000000000000000000C /* SwiftDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -89,6 +114,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		H10000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -97,6 +129,7 @@
 			children = (
 				G00000000000000000003 /* AppKitty */,
 				G00000000000000000004 /* TestApp */,
+G10000000000000000001 /* SwiftDemo */,
 				G00000000000000000001 /* Frameworks */,
 				G00000000000000000002 /* Products */,
 			);
@@ -115,6 +148,7 @@
 			children = (
 				F0000000000000000000E /* AppKitty.framework */,
 				F0000000000000000000F /* AppKittyTest.app */,
+				F1000000000000000000C /* SwiftDemo.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -123,6 +157,7 @@
 			isa = PBXGroup;
 			children = (
 				F00000000000000000000 /* AKParser.h */,
+F00000000000000000050 /* AppKitty.h */,
 				F00000000000000000001 /* AKParser.m */,
 				F00000000000000000002 /* AKStyle.h */,
 				F00000000000000000003 /* AKStyle.m */,
@@ -169,6 +204,33 @@
 			path = Resources;
 			sourceTree = "<group>";
 		};
+		G10000000000000000001 /* SwiftDemo */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000001 /* main.swift */,
+				F10000000000000000002 /* AppDelegate.swift */,
+				F10000000000000000003 /* Models.swift */,
+				F10000000000000000004 /* AppController.swift */,
+				F10000000000000000005 /* InvoicesController.swift */,
+				F10000000000000000006 /* CustomersController.swift */,
+				G10000000000000000002 /* Resources */,
+			);
+			name = SwiftDemo;
+			path = SwiftDemo;
+			sourceTree = "<group>";
+		};
+		G10000000000000000002 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F10000000000000000007 /* shell.html */,
+				F10000000000000000008 /* invoices.html */,
+				F10000000000000000009 /* customers.html */,
+				F1000000000000000000A /* app.css */,
+				F1000000000000000000B /* dark.css */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXHeadersBuildPhase section */
@@ -176,6 +238,7 @@
 			isa = PBXHeadersBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B00000000000000000050 /* AppKitty.h in Headers */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -217,6 +280,24 @@
 			productReference = F0000000000000000000F /* AppKittyTest.app */;
 			productType = "com.apple.product-type.application";
 		};
+		T10000000000000000001 /* SwiftDemo */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = L10000000000000000001 /* Build configuration list for PBXNativeTarget "SwiftDemo" */;
+			buildPhases = (
+				H10000000000000000001 /* Sources */,
+				H10000000000000000002 /* Frameworks */,
+				H10000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D10000000000000000001 /* PBXTargetDependency */,
+			);
+			name = SwiftDemo;
+			productName = SwiftDemo;
+			productReference = F1000000000000000000C /* SwiftDemo.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -241,6 +322,7 @@
 			targets = (
 				T00000000000000000000 /* AppKitty */,
 				T00000000000000000001 /* AppKittyTest */,
+				T10000000000000000001 /* SwiftDemo */,
 			);
 		};
 /* End PBXProject section */
@@ -263,6 +345,18 @@
 				B00000000000000000060 /* theme-light.css in Resources */,
 				B00000000000000000007 /* icon.png in Resources */,
 				B00000000000000000020 /* bg.svg in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		H10000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000007 /* shell.html in Resources */,
+				B10000000000000000008 /* invoices.html in Resources */,
+				B10000000000000000009 /* customers.html in Resources */,
+				B1000000000000000000A /* app.css in Resources */,
+				B1000000000000000000B /* dark.css in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -291,10 +385,28 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		H10000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000001 /* main.swift in Sources */,
+				B10000000000000000002 /* AppDelegate.swift in Sources */,
+				B10000000000000000003 /* Models.swift in Sources */,
+				B10000000000000000004 /* AppController.swift in Sources */,
+				B10000000000000000005 /* InvoicesController.swift in Sources */,
+				B10000000000000000006 /* CustomersController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		D000000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = T00000000000000000000 /* AppKitty */;
+			targetProxy = 196A56B930AD027C00149658 /* PBXContainerItemProxy */;
+		};
+		D10000000000000000001 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = T00000000000000000000 /* AppKitty */;
 			targetProxy = 196A56B930AD027C00149658 /* PBXContainerItemProxy */;
@@ -432,6 +544,60 @@
 			};
 			name = Release;
 		};
+		C10000000000000000001 /* C10000000000000000001 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Acme Swift Demo";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					"AppKitty",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.appkitty.swiftdemo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C10000000000000000002 /* C10000000000000000002 */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Acme Swift Demo";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					"AppKitty",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.appkitty.swiftdemo;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -458,6 +624,15 @@
 			buildConfigurations = (
 				C00000000000000000004 /* Debug */,
 				C00000000000000000005 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		L10000000000000000001 /* Build configuration list for PBXNativeTarget "SwiftDemo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C10000000000000000001 /* Debug */,
+				C10000000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

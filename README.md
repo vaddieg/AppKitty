@@ -172,6 +172,41 @@ environment variables: `AK_PAGE=web|modern` (which page to open) and
 AK_PAGE=modern AK_SNAPSHOT=/tmp/modern.png AppKittyTest.app/Contents/MacOS/AppKittyTest
 ```
 
+## Swift demo app (SwiftDemo)
+
+A second, Swift-only demo of the same framework, structured as MVC:
+
+- `SwiftDemo/Models.swift` — **Model**: `Invoice`/`Customer` structs and the
+  `InvoiceStore` singleton (queries + mutations).
+- `SwiftDemo/AppController.swift` — **Controller**: owns the shell window's
+  controller, swaps child screen controllers into `#content`, owns the
+  Light/Dark switch (registers/removes the overriding `dark` sheet, then
+  `ak_relayout` + re-inject), and caches one controller per screen.
+- `SwiftDemo/InvoicesController.swift`, `CustomersController.swift` —
+  **Controllers**: screen outlets + `NSTableView` data sources over the store.
+- `SwiftDemo/Resources/*.html` — **View**: tiny, commented markup; every
+  modern style lives in the global `app.css` (light default) with `dark.css`
+  as the overriding dark sheet.
+
+The Swift markup stays small because all presentation is external CSS, e.g.
+`invoices.html` is a heading, a toolbar and a `<table>` skeleton with
+`data-datasource`/`data-delegate` hooks.
+
+```sh
+xcodebuild -project AppKitty.xcodeproj -target SwiftDemo -configuration Debug build
+open build/Debug/SwiftDemo.app
+```
+
+Headless render checks: `AK_SNAPSHOT=/tmp/x.png`, `AK_DARK=1` (flip the dark
+switch first), `AK_SCREENSHOT=1` (capture the on-screen window instead of the
+content view — layer-backed table rows do not survive `cacheDisplay`),
+`AK_TYPE=1` (type into the search field).
+
+Note for controllers that own tables: AppKit holds `dataSource`/`delegate`
+**weakly**, so a screen controller must be retained by its parent for the
+table to render rows — `AppController` keeps one retained controller per
+screen, which also preserves each screen's state across swaps.
+
 ## Shared stylesheets & Light/Dark mode
 
 Application views normally follow one design, so styles can live in one place —
@@ -305,9 +340,10 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
   the modern NSTableView style); harmless.
 - Native controls (checkbox glyphs, pop-up buttons) follow the window
   appearance, not the page palette — on dark pages a light checkbox is
-  low-contrast until the OS appearance switches. Placeholders are the
-  exception: they are tinted with a muted version of the field's text
-  color so they stay readable on dark fields.
+  low-contrast until the OS appearance switches. Placeholders are tinted
+  with a muted version of the field's text color; typed text renders on
+  dark fields, but AppKit does not paint the placeholder *hint* itself in
+  the dark-appearance configuration (light theme is unaffected).
 - Styled editable fields (text/textarea with `background-color`) draw
   their CSS surface via cell background + layer fill with the bezel off;
   the hosted SwiftUI field surface wins over either one alone.
