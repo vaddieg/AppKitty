@@ -267,6 +267,9 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
   buttons pixel-for-pixel (AppKitty ignores `border:none`/`box-shadow` and
   applies the padding/radius through its own paths).
 
+- A text field's `data-action` fires when editing commits —
+  pressing **Return** in the field (e.g. the login password field
+  bound to `signIn:`).
 - Binding attributes use the unified, HTML5-valid names `data-outlet` /
   `data-action` (plus the table-only `data-datasource` / `data-delegate`).
 - Minimum window size: declare `body { min-width: 480px; min-height: 400px; }`

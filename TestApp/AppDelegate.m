@@ -82,6 +82,20 @@
                         [pw.window sendEvent:e];
                     }
                     NSLog(@"AppKitty Test: typed into secure field");
+                    // Return in the field commits editing and fires the
+                    // field's action (data-action="signIn:").
+                    NSEvent *ret = [NSEvent keyEventWithType:NSEventTypeKeyDown
+                                                     location:NSZeroPoint
+                                                modifierFlags:0
+                                                    timestamp:0
+                                                 windowNumber:pw.window.windowNumber
+                                                     context:nil
+                                                   characters:@"\r"
+                                    charactersIgnoringModifiers:@"\r"
+                                                   isARepeat:NO
+                                                     keyCode:36];
+                    [pw.window sendEvent:ret];
+                    NSLog(@"AppKitty Test: sent Return to secure field");
                 }
             }
         });
