@@ -11,6 +11,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var window: NSWindow!
     var controller: AppController!
 
+    /// Closing the window quits the app (no lingering process without UI).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let ctrl = AppController(html: "shell") else { NSApp.terminate(nil); return }
         controller = ctrl
