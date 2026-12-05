@@ -8,6 +8,19 @@ body {
   margin: 0;
 }
 
+/* Normalize the browser's UA button chrome (outset border, drop shadow,
+   default padding) so the standalone render matches the app's flat,
+   layer-drawn styled-button look. AppKitty ignores border:none /
+   box-shadow (buttons are borderless there anyway) and applies the
+   padding/radius through its own paths. */
+button {
+  border: none;
+  box-shadow: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+}
 .btn-primary,
 .btn-ghost {
   border-radius: 8px;

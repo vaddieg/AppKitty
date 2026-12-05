@@ -260,6 +260,11 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
   Press feedback is drawn by the framework (`AKFlatButton` darkens the layer
   fill for the duration of the press — the suppressed hosted capsule no
   longer provides one).
+- **Browser parity**: `theme.css` normalizes the browser's UA button chrome
+  (`border: none; box-shadow: none;` plus explicit padding/radius/font on
+  `button`) so the standalone render matches the app's flat, layer-drawn
+  buttons pixel-for-pixel (AppKitty ignores `border:none`/`box-shadow` and
+  applies the padding/radius through its own paths).
 
 - Binding attributes use the unified, HTML5-valid names `data-outlet` /
   `data-action` (plus the table-only `data-datasource` / `data-delegate`).
