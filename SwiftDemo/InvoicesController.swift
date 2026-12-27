@@ -7,13 +7,21 @@ import AppKitty
 // NSTableViewDataSource/Delegate (wired by data-datasource/data-delegate).
 // ─────────────────────────────────────────────────────────────────────────────
 
-final class InvoicesController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
+final class InvoicesController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate {
     /// Bound from invoices.html via data-outlet.
     @objc dynamic var searchField: NSTextField!
     @objc dynamic var invoiceTable: NSTableView!
     @objc dynamic var statusLabel: NSTextField!
 
     var store: InvoiceStore = .shared
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        // This screen uses a light table card in both themes.
+        invoiceTable?.appearance = NSAppearance(named: .aqua)
+        // NSTextField's action fires on Return, not while typing.
+        searchField?.delegate = self
+    }
 
     // Convenience-only: keeps every designated init of NSViewController
     // inherited (the ObjC category reaches init(nibName:bundle:) via
@@ -31,7 +39,7 @@ final class InvoicesController: NSViewController, NSTableViewDataSource, NSTable
 
     func tableView(_ tableView: NSTableView, objectValueFor tableColumn: NSTableColumn?, row: Int) -> Any? {
         let list = store.invoices(matching: searchField?.stringValue ?? "")
-        guard row < list.count else { return "" }
+        guard row >= 0, row < list.count else { return "" }
         let inv = list[row]
         switch tableColumn?.identifier.rawValue {
         case "#":        return "\(inv.id)"
@@ -63,5 +71,11 @@ final class InvoicesController: NSViewController, NSTableViewDataSource, NSTable
 
     @objc func filterChanged(_ sender: Any?) {
         invoiceTable?.reloadData()
+        invoiceTable?.deselectAll(nil)
+        statusLabel?.stringValue = "Select a row…"
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        filterChanged(notification.object)
     }
 }

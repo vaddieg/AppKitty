@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           backing: .buffered, defer: false)
         window.contentMinSize = minSize
         window.title = "Acme — Swift + AppKitty"
+        // The demo's default theme is light even when the system is dark.
+        window.appearance = NSAppearance(named: .aqua)
         window.contentViewController = controller
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -42,11 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let sw = NSSwitch()
                     sw.state = .on
                     self.controller.toggleDark(sw)
-                    NSLog("AK-swift: overriding sheets = %@", AKStyleRegistry.shared().overridingSheetNames)
                 }
                 if ProcessInfo.processInfo.environment["AK_TYPE"] != nil,
                    let inv = self.controller.screens["invoices"] as? InvoicesController {
                     inv.searchField?.stringValue = "ada"
+                    NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: inv.searchField)
                 }
                 let content = self.window.contentView!
                 // Force a full display pass first: layer-backed content (e.g.

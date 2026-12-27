@@ -11,6 +11,11 @@ final class CustomersController: NSViewController, NSTableViewDataSource {
 
     var store: InvoiceStore = .shared
 
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        customerTable?.appearance = NSAppearance(named: .aqua)
+    }
+
     // Convenience-only: keeps every designated init of NSViewController
     // inherited (the ObjC category reaches init(nibName:bundle:) via
     // [self init]), and chains to the category's html init to parse.
@@ -24,7 +29,7 @@ final class CustomersController: NSViewController, NSTableViewDataSource {
     }
 
     func tableView(_ tableView: NSTableView, objectValueFor tableColumn: NSTableColumn?, row: Int) -> Any? {
-        guard row < store.customers.count else { return "" }
+        guard row >= 0, row < store.customers.count else { return "" }
         let c = store.customers[row]
         switch tableColumn?.identifier.rawValue {
         case "Name":     return c.name

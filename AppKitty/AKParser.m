@@ -1270,12 +1270,6 @@ static const void *kAKLinkKey = &kAKLinkKey;
 
     if (ctx.wantsOwnerDelegate && self.owner) tv.delegate = self.owner;
 
-    // Tables are styled as light "cards" by the page CSS; row backgrounds
-    // and the header otherwise follow the window appearance (dark rows with
-    // dark CSS text in dark mode). Pin the table to the light appearance so
-    // its chrome always matches its card styling.
-    tv.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
-
     // The header was created 0×0 before the columns existed; give it its
     // height now (it keeps the width via the table's auto-layout of the
     // header strip).

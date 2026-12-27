@@ -24,27 +24,28 @@ final class AppController: NSViewController {
 
     private func show(_ screen: String) {
         guard let host = contentHost else { return }
-        var fresh: NSViewController?
-        switch screen {
-        case "customers": fresh = CustomersController(html: "customers", store: .shared)
-        default:          fresh = InvoicesController(html: "invoices", store: .shared)
-        }
-        guard let first = fresh else { return }
+
         let next: NSViewController
         if let cached = screens[screen] {
             next = cached
         } else {
-            next = first
-            screens[screen] = first
-            addChild(first)
+            let created: NSViewController?
+            switch screen {
+            case "customers": created = CustomersController(html: "customers", store: .shared)
+            default:          created = InvoicesController(html: "invoices", store: .shared)
+            }
+            guard let created else { return }
+            next = created
+            screens[screen] = created
+            addChild(created)
         }
-        guard next.view != nil else { return }
+        let nextView = next.view
         currentScreen = screen
         injected?.removeFromSuperview()
-        next.view.frame = host.bounds
-        next.view.autoresizingMask = [.width, .height]
-        host.addSubview(next.view)
-        injected = next.view
+        nextView.frame = host.bounds
+        nextView.autoresizingMask = [.width, .height]
+        host.addSubview(nextView)
+        injected = nextView
     }
 
     // One retained controller per screen: AppKit holds a table's dataSource
@@ -72,7 +73,7 @@ final class AppController: NSViewController {
         }
         // Native chrome (titlebar, switch, placeholder tint) follows the
         // window appearance, not our CSS palette.
-        view.window?.appearance = dark ? NSAppearance(named: .darkAqua) : nil
+        view.window?.appearance = dark ? NSAppearance(named: .darkAqua) : NSAppearance(named: .aqua)
         ak_relayout()
         show(currentScreen)
     }

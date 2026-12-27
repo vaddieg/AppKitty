@@ -40,8 +40,9 @@ final class InvoiceStore {
     func invoices(matching query: String) -> [Invoice] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return invoices }
+        let normalizedQuery = q.lowercased()
         return invoices.filter {
-            $0.customer.lowercased().contains(q.lowercased())
+            $0.customer.lowercased().contains(normalizedQuery)
             || String($0.id).contains(q)
         }
     }
@@ -50,6 +51,6 @@ final class InvoiceStore {
     func addInvoice() {
         let nextId = (invoices.map(\.id).max() ?? 1000) + 1
         invoices.insert(Invoice(id: nextId, customer: "New Customer",
-                                amount: Double(nextId % 7) * 100, status: "Open"), at: 0)
+                                amount: Double((nextId % 7) + 1) * 100, status: "Open"), at: 0)
     }
 }
