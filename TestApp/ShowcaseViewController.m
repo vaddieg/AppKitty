@@ -50,9 +50,8 @@ void AKApplyMode(BOOL dark) {
 - (IBAction)navReports:(id)sender   { [self ak_nav:@"reports"]; }
 - (IBAction)navSettings:(id)sender  { [self ak_nav:@"settings"]; }
 
-/// Dark switch: swap the override sheet, re-style the shell, and RE-INJECT
-/// the current screen so its content picks up the new palette too (a restyle
-/// pass only covers the shell's own tree).
+/// Dark switch: swap the override sheet, re-style attached views, and
+/// re-inject the current screen so the injected page also gets a fresh layout.
 - (IBAction)toggleMode:(id)sender {
     if (sender) {
         BOOL dark = [[sender valueForKey:@"state"] integerValue] == NSControlStateValueOn;

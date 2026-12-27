@@ -1,6 +1,7 @@
 /* AppKitty demo — LIGHT palette.
-   Same selectors as theme-dark.css; the Light/Dark switch just re-registers
-   this sheet as "mode" and calls ak_relayout (re-style + re-layout). */
+   Same selectors as the dark default in theme.css; the Light/Dark switch
+   registers this sheet as the overriding "mode" sheet and calls ak_relayout
+   (re-style + re-layout). */
 
 /* Shared accents */
 .btn-primary { background-color: #4f46e5; color: #ffffff; }

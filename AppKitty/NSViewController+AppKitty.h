@@ -27,11 +27,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Re-run the HTML layout pass for the root view's CURRENT size.
 ///
-/// The initial layout is computed once at parse time; afterwards, window
-/// resizes are absorbed by autoresizing masks (widths stretch, text re-wraps,
-/// but container heights are not recomputed). Call this when you want the
-/// page re-measured at its present width — e.g. from windowDidResize: — and
-/// the root (or its scroll-document) height is reset to fit the content.
+/// The initial layout is computed once at parse time; afterwards, ordinary
+/// window resizes are absorbed by autoresizing masks. Call this when you want
+/// wrapped heights, container heights, and the root (or scroll-document)
+/// height re-measured at the present width — e.g. from windowDidResize:.
 ///
 /// Implemented through the standard NSView layout pass: the re-layout runs
 /// inside AKBox.layout, triggered via needsLayout + layoutSubtreeIfNeeded.
@@ -48,8 +47,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// document. Bindings (data-outlet / data-action / id) resolve against THIS
 /// controller, like any other page.
 ///
-/// Note: a restyle pass (theme swap) covers the shell's own tree; re-inject
-/// the current screen after swapping palettes if the content should follow.
+/// Note: -ak_relayout recursively re-styles attached subviews, including
+/// injected pages, but its explicit layout pass is rooted at this controller's
+/// root. Re-inject a page when a fresh parse/layout is also required.
 - (nullable NSView *)ak_loadHTML:(NSString *)resourceName intoView:(NSView *)container;
 
 @end

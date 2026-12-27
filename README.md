@@ -6,12 +6,14 @@ HTML documents into native `NSView`/`NSControl` hierarchies.
 ## Progress
 
 A working pilot: the framework parses a document, builds the view tree, wires
-bindings, and the demo app renders it in a live `NSWindow` that resizes with
-no re-layout code.
+bindings, and the demo app renders it in a live `NSWindow`. Ordinary resizing
+uses autoresizing masks; explicit re-layout is available when needed.
 
 **Implemented**
-- View construction: `div`→`NSBox`, `label`/`span`/`p`→`NSTextField`,
-  `button`→`NSButton`, `input` (text/checkbox/radio), `img`, `h1`–`h6`,
+- View construction: `div` and semantic block containers (`aside`, `nav`,
+  `main`, `header`, `footer`, `section`, `article`) → `NSBox`;
+  `label`/`span`/`p`→`NSTextField`, `button`→`NSButton`, `input`
+  (text/password/checkbox/radio, plus `role="switch"`), `img`, `h1`–`h6`,
   `table`→`NSTableView` (in an `NSScrollView`, XIB-style) with
   `th` column prototypes and static or owner-fed rows (see Tables below).
 - CSS: colors, fonts, box model (padding/margin/border), `border-radius`,
@@ -20,15 +22,17 @@ no re-layout code.
 - Layout: default vertical flow + `position:absolute`; **flexbox**
   (`display:flex`, `flex-direction`, `justify-content`, `align-items`, `gap`)
   with flex-row text shrink/wrap on overflow.
-- Window fit: autoresizing masks only (no Auto Layout, no re-layout on
-  resize); `body { min-width/min-height }` → `ak_minimumContentSize`;
+- Window fit: autoresizing masks for ordinary resizing (no Auto Layout);
+  explicit `ak_relayout` is available for a full re-measurement.
+  `body { min-width/min-height }` → `ak_minimumContentSize`;
   `overflow-y: scroll` on the body → the page is the document of a
   width-pinned `NSScrollView` (vertical scroller).
 - Re-layout: `-[NSViewController(AppKitty) ak_relayout]` re-runs the HTML
   layout pass at the page's current width (wrapped heights, flex rows,
   container heights, document height). Runs inside the standard NSView layout
-  pass (`AKBox.layout`, via `needsLayout` + `layoutSubtreeIfNeeded`). The
-  test app calls it from `windowDidResize:`.
+  pass (`AKBox.layout`, via `needsLayout` + `layoutSubtreeIfNeeded`). The pilot
+  calls it from navigation/theme actions; apps can also call it from
+  `windowDidResize:` when needed.
 - Bindings: `data-outlet` (KVC) and `data-action` (target/action; buttons on
   click, `<input type=text>` on end-of-editing); `id` → `ak_elementById`;
   tables additionally take boolean `data-datasource` / `data-delegate`
@@ -56,7 +60,9 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     (inline wins).
   - `AKParser.{h,m}` — `NSXMLParser`-based SAX parser that builds the view
     hierarchy on the fly:
-    - `div` → `NSBox` (border/fill when styled) with a flipped content view
+    - `div` and semantic block containers (`aside`, `nav`, `main`, `header`,
+      `footer`, `section`, `article`) → `NSBox` (border/fill when styled) with
+      a flipped content view
     - `label`/`span`/`p` → non-editable `NSTextField`
     - `button` → `NSButton`
     - `input[type=text]` → editable `NSTextField`, `type=password` →
@@ -112,7 +118,7 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     - `AKTable.{h,m}` — `AKTableDataSource`, the `NSTableViewDataSource`
     that feeds a table from its captured HTML rows (static mode).
   - `NSViewController+AppKitty.{h,m}` — category with
-    `initWithHTMLFile:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`,
+    `initWithHTML:`, `initWithHTMLString:`, `ak_viewForId:`, `ak_elementById`,
     `ak_minimumContentSize` and `ak_relayout` (explicit re-layout of the page
     at its current size, run through the standard NSView layout pass), plus a
     `view` override so `vc.view` serves the HTML-built hierarchy
@@ -136,12 +142,11 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     nested `<div>`s), toggle rows and circular avatars (`img` +
     `border-radius`). No layout code — the style block plus the markup are
     the whole implementation.
-  - `theme.css` — shared STRUCTURE (body font, button radii, footer padding);
-    linked by both pages via `<link rel="stylesheet">`.
-  - `theme-dark.css` / `theme-light.css` — the complete color palettes of both
-    pages, registered app-wide as the `"mode"` sheet. The **Light mode** /
-    **Dark mode** buttons swap the sheet and call `ak_relayout` (re-style +
-    re-layout) — no page reload.
+  - `theme.css` — shared structure plus the default **dark** palette; linked
+    by the pilot pages so they also render standalone in a browser.
+  - `theme-light.css` — the light override palette. Light mode registers it
+    as the overriding `"mode"` sheet; dark mode removes that sheet. Both paths
+    call `ak_relayout` (re-style + re-layout).
   - `AppDelegate` also registers a tiny sheet through `AKStyleRegistry`
     (`.brand { font-style: italic; }`) to demonstrate the app-wide API.
   - Page switching: the **Modern** button in `web.html` (and the **← Pilot
@@ -162,14 +167,18 @@ The app prints the built hierarchy, the `elementById` table and the root frame
 to the log. On the pilot page, typing in the email field and clicking **Subscribe** updates the status label; the **Modern** button swaps the window
 to the modern dashboard, and **← Pilot page** switches back.
 
-For render verification (screenshots without a display), the pilot supports
-environment variables: `AK_PAGE=web|modern` (which page to open) and
-`AK_SNAPSHOT=/tmp/x.png` (render the content view to PNG and exit; with
-`AK_TOGGLED=1` it also fires the page's Light/Dark toggle and writes a
-`*-toggled.png`).
+For render verification (screenshots without a display), the pilot supports:
+
+- `AK_PAGE=login|web|modern|app` — initial page (default: `login`).
+- `AK_SNAPSHOT=/tmp/x.png` — render the content view to PNG and exit.
+- `AK_TOGGLED=1` — flip the page's Light/Dark switch before snapshotting;
+  without `AK_NAV`, this writes a `*-toggled.png` snapshot.
+- `AK_TYPE=secret` — synthesize typing into the secure field, then send Return.
+- `AK_NAV=Reports|Settings` — press a sidebar button before snapshotting;
+  combine with `AK_TOGGLED=1` to toggle after navigation.
 
 ```sh
-AK_PAGE=modern AK_SNAPSHOT=/tmp/modern.png AppKittyTest.app/Contents/MacOS/AppKittyTest
+AK_PAGE=modern AK_SNAPSHOT=/tmp/modern.png build/Debug/AppKittyTest.app/Contents/MacOS/AppKittyTest
 ```
 
 ## Swift demo app (SwiftDemo)
@@ -181,7 +190,8 @@ A second, Swift-only demo of the same framework, structured as MVC:
 - `SwiftDemo/AppController.swift` — **Controller**: owns the shell window's
   controller, swaps child screen controllers into `#content`, owns the
   Light/Dark switch (registers/removes the overriding `dark` sheet, then
-  `ak_relayout` + re-inject), and caches one controller per screen.
+  `ak_relayout` and reattaches the cached current screen), and caches one
+  controller per screen.
 - `SwiftDemo/InvoicesController.swift`, `CustomersController.swift` —
   **Controllers**: screen outlets + `NSTableView` data sources over the store.
 - `SwiftDemo/Resources/*.html` — **View**: tiny, commented markup; every
@@ -200,7 +210,7 @@ open build/Debug/SwiftDemo.app
 Headless render checks: `AK_SNAPSHOT=/tmp/x.png`, `AK_DARK=1` (flip the dark
 switch first), `AK_SCREENSHOT=1` (capture the on-screen window instead of the
 content view — layer-backed table rows do not survive `cacheDisplay`),
-`AK_TYPE=1` (type into the search field).
+`AK_TYPE=1` (sets the search to `ada` and sends a text-change notification).
 
 Note for controllers that own tables: AppKit holds `dataSource`/`delegate`
 **weakly**, so a screen controller must be retained by its parent for the
@@ -274,11 +284,10 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
 - **Static mode** (no `data-datasource`): the `<td>` rows feed the table
   through an internal `AKTableDataSource` — the owner never implements a
   data source.
-- **Dynamic mode**: add the boolean attributes `data-datasource` and/or
-  `data-delegate`; AppKitty then sets `tableView.dataSource` / `.delegate`
-  to the owner, which implements `numberOfRowsInTableView:` and
-  `tableView:objectValueForTableColumn:row:` (and delegate callbacks such as
-  `tableViewSelectionDidChange:`).
+- **Dynamic mode**: add `data-datasource` to use the owner's data source and/or
+  `data-delegate` to use the owner's delegate. The owner implements
+  `numberOfRowsInTableView:` and `tableView:objectValueForTableColumn:row:`
+  (and delegate callbacks such as `tableViewSelectionDidChange:`).
 - `data-outlet` and `id` on the `<table>` resolve to the `NSTableView` inside
   the scroll view (the wrapper is just the XIB-style container).
 
@@ -302,9 +311,9 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
   buttons pixel-for-pixel (AppKitty ignores `border:none`/`box-shadow` and
   applies the padding/radius through its own paths).
 
-- A text field's `data-action` fires when editing commits —
+- A text field's `data-action` fires when editing ends — for example,
   pressing **Return** in the field (e.g. the login password field
-  bound to `signIn:`).
+  bound to `signIn:`), or moving focus away.
 - Binding attributes use the unified, HTML5-valid names `data-outlet` /
   `data-action` (plus the table-only `data-datasource` / `data-delegate`).
 - Minimum window size: declare `body { min-width: 480px; min-height: 400px; }`
@@ -351,6 +360,7 @@ The switch is `<input type="checkbox" role="switch">` → `NSSwitch`.
   so they get the control's natural height (vertical CSS padding
   affects width only for these fields) — padding-inflated frames
   pushed the text off-center.
-- Injected screens are re-styled only by re-injection: a theme swap calls
-  `ak_relayout` (shell tree) and the showcase controller re-injects the
-  current screen; a restyle pass alone does not reach injected pages.
+- Injected screens: `ak_relayout` recursively re-styles attached subviews, but
+  its explicit layout pass is rooted at the controller's root. The showcase
+  re-injects the current screen on theme swaps so that page also gets a fresh
+  parse/layout; structural CSS changes are not re-evaluated by a restyle.
