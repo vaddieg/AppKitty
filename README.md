@@ -73,3 +73,7 @@ Type into the fields, press **Sign in**, and the UI responds through the same
 
 - [Technical reference](TECHNICAL.md) — supported tags and CSS, bindings,
   tables, flexbox, stylesheets, themes, layout and headless render hooks.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
