@@ -44,6 +44,7 @@ typedef NS_ENUM(NSInteger, AKAlignItems) {
 @property (nonatomic, assign) BOOL bold;
 @property (nonatomic, assign) BOOL italic;
 @property (nonatomic, assign) BOOL hasFontSize;
+@property (nonatomic, assign) BOOL hasTextAlign;
 @property (nonatomic, assign) NSTextAlignment textAlign;
 
 // Size

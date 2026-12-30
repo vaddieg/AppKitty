@@ -134,7 +134,7 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     if (o.fontFamily) self.fontFamily = o.fontFamily;
     if (o.bold) self.bold = YES;
     if (o.italic) self.italic = YES;
-    self.textAlign = o.textAlign;
+    if (o.hasTextAlign) { self.textAlign = o.textAlign; self.hasTextAlign = YES; }
     if (o.hasWidth) { self.hasWidth = YES; self.width = o.width; }
     if (o.hasHeight) { self.hasHeight = YES; self.height = o.height; }
     if (o.hasMinWidth) { self.hasMinWidth = YES; self.minWidth = o.minWidth; }
@@ -373,6 +373,7 @@ static NSDictionary<NSString *, AKDeclHandler> *AKHandlers(void) {
                 NSDictionary *aligns = @{ @"center": @(NSTextAlignmentCenter), @"right": @(NSTextAlignmentRight) };
                 NSNumber *a = aligns[v];
                 s.textAlign = a ? (NSTextAlignment)a.integerValue : NSTextAlignmentLeft;
+                s.hasTextAlign = YES;
             },
             @"position":       ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { s.positionAbsolute = [v isEqualToString:@"absolute"]; },
             @"top":            ^(AKStyle *s, NSString *v, CGFloat len, BOOL hasLen) { if (hasLen) { s.hasTop = YES; s.top = len; } },
