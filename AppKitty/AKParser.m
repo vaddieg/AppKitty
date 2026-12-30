@@ -193,6 +193,14 @@ NSString * const AKErrorDomain = @"AppKitty";
 
 static const void *kAKPendingMaskKey = &kAKPendingMaskKey;
 
+// Kind of button created by the parser (push/checkbox/radio). NSButtonCell
+// exposes -setButtonType: but no public -buttonType getter, so record the kind
+// at creation to distinguish native controls from styled push buttons.
+static const void *kAKButtonKindKey = &kAKButtonKindKey;
+static NSString *const kAKButtonKindPush = @"push";
+static NSString *const kAKButtonKindCheckbox = @"checkbox";
+static NSString *const kAKButtonKindRadio = @"radio";
+
 // Per-view element metadata (see -ak_restyleRoot:): everything needed to
 // re-resolve the element's style from the current stylesheet — the ancestor
 // token chain, its own id/classes and its inline style attribute.
@@ -719,6 +727,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
         AKFlatButton *b = [[AKFlatButton alloc] initWithFrame:NSZeroRect];
         b.title = @"";
         b.bezelStyle = NSBezelStyleRounded;
+        objc_setAssociatedObject(b, kAKButtonKindKey, kAKButtonKindPush, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return b;
     }
     if ([tag isEqualToString:@"input"]) return [self ak_viewForInput:a];
@@ -745,13 +754,18 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     }
     NSButton *(^checkbox)(NSDictionary<NSString *, NSString *> *) = ^(NSDictionary<NSString *, NSString *> *a) {
         NSButton *b = [NSButton checkboxWithTitle:@"" target:nil action:NULL];
+        objc_setAssociatedObject(b, kAKButtonKindKey, kAKButtonKindCheckbox, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (isOn) b.state = NSControlStateValueOn;
         return b;
     };
     NSDictionary<NSString *, id> *buttons = @{
         @"checkbox": checkbox,
-        @"radio":  ^{ return [NSButton radioButtonWithTitle:@"" target:nil action:NULL]; },
-        @"button":  ^{ AKFlatButton *b = [[AKFlatButton alloc] initWithFrame:NSZeroRect]; b.title = @""; return b; },
+        @"radio":  ^{ NSButton *b = [NSButton radioButtonWithTitle:@"" target:nil action:NULL];
+                      objc_setAssociatedObject(b, kAKButtonKindKey, kAKButtonKindRadio, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                      return b; },
+        @"button":  ^{ AKFlatButton *b = [[AKFlatButton alloc] initWithFrame:NSZeroRect]; b.title = @"";
+                       objc_setAssociatedObject(b, kAKButtonKindKey, kAKButtonKindPush, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                       return b; },
     };
     NSString *type = (a[@"type"] ?: @"text").lowercaseString;
     id (^build)(NSDictionary<NSString *, NSString *> *) = buttons[type];
@@ -883,9 +897,8 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 // Push button (not a checkbox/radio): the styled-button treatment (flat
 // title + CALayer background) and CSS padding sizing apply to these only.
 static BOOL AKIsPushButton(NSButton *b) {
-    NSButtonCell *cell = (NSButtonCell *)b.cell;
-    if (![cell isKindOfClass:NSButtonCell.class]) return YES;
-    return cell.type != NSButtonTypeSwitch && cell.type != NSButtonTypeRadio;
+    NSString *kind = (NSString *)objc_getAssociatedObject(b, kAKButtonKindKey);
+    return kind == nil || [kind isEqualToString:kAKButtonKindPush];
 }
 
 // Horizontal CSS padding a push button adds around its fitted title.
@@ -910,10 +923,7 @@ static CGFloat AKEditableFieldHeight(NSView *child, AKStyle *cs, NSSize fit) {
 static NSSize AKControlFit(NSView *child) {
     if ([child isKindOfClass:NSControl.class]) [(NSControl *)child sizeToFit];
     NSSize fit = child.frame.size;
-    BOOL isSwitch = [child isKindOfClass:NSSwitch.class]
-        || ([child isKindOfClass:NSButton.class]
-            && [(NSButtonCell *)((NSButton *)child).cell isKindOfClass:NSButtonCell.class]
-            && ((NSButtonCell *)((NSButton *)child).cell).type == NSButtonTypeSwitch);
+    BOOL isSwitch = [child isKindOfClass:NSSwitch.class];
     if (isSwitch) fit = NSMakeSize(MAX(fit.width, 40), MAX(fit.height, 24));
     return fit;
 }
