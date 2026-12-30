@@ -180,9 +180,12 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
         font = self.bold ? [NSFont boldSystemFontOfSize:self.fontSize]
                         : [NSFont systemFontOfSize:self.fontSize];
     }
-    if (self.italic) {
-        NSFont *it = [[NSFontManager sharedFontManager] convertFont:font toHaveTrait:NSFontItalicTrait];
-        if (it) font = it;
+    NSFontTraitMask traits = 0;
+    if (self.bold) traits |= NSFontBoldTrait;
+    if (self.italic) traits |= NSFontItalicTrait;
+    if (traits) {
+        NSFont *styled = [[NSFontManager sharedFontManager] convertFont:font toHaveTrait:traits];
+        if (styled) font = styled;
     }
     return font;
 }
