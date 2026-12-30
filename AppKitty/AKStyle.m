@@ -40,9 +40,11 @@ static NSColor *AKColorFromString(NSString *in) {
         NSScanner *hsc = [NSScanner scannerWithString:hex];
         if (![hsc scanHexInt:&v]) return nil;
         if (hex.length == 3) {
-            v = (v & 0xF) << 8 | (v & 0xF);
-            v = (v & 0xF0) << 4 | (v & 0xF0);
-            v = (v & 0xF00) << 4 | (v & 0xF00);
+            // Expand each nibble n into nn (e.g. #abc -> #aabbcc).
+            unsigned int r = ((v >> 8) & 0xF) * 17;
+            unsigned int g = ((v >> 4) & 0xF) * 17;
+            unsigned int b = (v & 0xF) * 17;
+            v = (r << 16) | (g << 8) | b;
         }
         if (hex.length != 3 && hex.length != 6) return nil;
         return [NSColor colorWithSRGBRed:((v >> 16) & 0xFF) / 255.0
