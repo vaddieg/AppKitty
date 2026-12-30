@@ -35,37 +35,54 @@ static NSColor *AKColorFromString(NSString *in) {
     if (c) return c;
 
     if ([s hasPrefix:@"#"]) {
-        NSString *hex = [s substringWithRange:NSMakeRange(1, s.length - 1)];
-        unsigned int v = 0;
-        NSScanner *hsc = [NSScanner scannerWithString:hex];
-        if (![hsc scanHexInt:&v]) return nil;
-        if (hex.length == 3) {
-            // Expand each nibble n into nn (e.g. #abc -> #aabbcc).
-            unsigned int r = ((v >> 8) & 0xF) * 17;
-            unsigned int g = ((v >> 4) & 0xF) * 17;
-            unsigned int b = (v & 0xF) * 17;
-            v = (r << 16) | (g << 8) | b;
+        NSString *hex = [s substringFromIndex:1];
+        NSUInteger len = hex.length;
+        if (len != 3 && len != 4 && len != 6 && len != 8) return nil;
+        // Expand shorthand nibbles (#abc -> #aabbcc, #abcd -> #aabbccdd).
+        BOOL shorthand = (len == 3 || len == 4);
+        NSCharacterSet *hexDigits = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"];
+        NSMutableString *norm = [NSMutableString string];
+        for (NSUInteger i = 0; i < len; i++) {
+            unichar ch = [hex characterAtIndex:i];
+            if (![hexDigits characterIsMember:ch]) return nil;
+            if (shorthand) [norm appendFormat:@"%c%c", ch, ch];
+            else [norm appendFormat:@"%c", ch];
         }
-        if (hex.length != 3 && hex.length != 6) return nil;
+        unsigned int v = 0;
+        NSScanner *hsc = [NSScanner scannerWithString:norm];
+        if (![hsc scanHexInt:&v]) return nil;
+        double alpha = 1.0;
+        if (len == 4 || len == 8) { alpha = (v & 0xFF) / 255.0; v >>= 8; }
         return [NSColor colorWithSRGBRed:((v >> 16) & 0xFF) / 255.0
                                   green:((v >> 8) & 0xFF) / 255.0
                                    blue:(v & 0xFF) / 255.0
-                                  alpha:1.0];
+                                  alpha:alpha];
     }
 
     if ([s hasPrefix:@"rgb"]) {
-        NSScanner *sc = [NSScanner scannerWithString:s];
-        NSInteger r = 0, g = 0, b = 0;
-        NSCharacterSet *digits = [NSCharacterSet decimalDigitCharacterSet];
-        [sc scanUpToCharactersFromSet:digits intoString:NULL];
-        if ([sc scanInteger:&r] &&
-            [sc scanUpToCharactersFromSet:digits intoString:NULL] &&
-            [sc scanInteger:&g] &&
-            [sc scanUpToCharactersFromSet:digits intoString:NULL] &&
-            [sc scanInteger:&b]) {
-            return [NSColor colorWithSRGBRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:1.0];
+        // rgb(255, 0, 0) / rgba(255, 0, 0, 0.5) / rgb(100%, 0%, 50%)
+        NSRange open = [s rangeOfString:@"("];
+        NSRange close = [s rangeOfString:@")" options:NSBackwardsSearch];
+        if (open.location == NSNotFound || close.location <= open.location) return nil;
+        NSString *inner = [s substringWithRange:NSMakeRange(open.location + 1,
+                                                            close.location - open.location - 1)];
+        NSMutableArray<NSNumber *> *nums = [NSMutableArray array];
+        for (NSString *raw in [inner componentsSeparatedByCharactersInSet:
+                               [NSCharacterSet characterSetWithCharactersInString:@",/ \t"]]) {
+            NSString *t = AKTrim(raw);
+            if (t.length == 0) continue;
+            BOOL pct = [t hasSuffix:@"%"];
+            NSScanner *sc = [NSScanner scannerWithString:t];
+            double v = 0;
+            if (![sc scanDouble:&v]) continue;
+            [nums addObject:@(pct ? v * 2.55 : v)];
         }
-        return nil;
+        if (nums.count < 3) return nil;
+        double r = MIN(255.0, MAX(0.0, nums[0].doubleValue));
+        double g = MIN(255.0, MAX(0.0, nums[1].doubleValue));
+        double b = MIN(255.0, MAX(0.0, nums[2].doubleValue));
+        double a = nums.count >= 4 ? MIN(1.0, MAX(0.0, nums[3].doubleValue)) : 1.0;
+        return [NSColor colorWithSRGBRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:a];
     }
     return nil;
 }
@@ -202,7 +219,21 @@ static void AKShorthand(NSString *in, CGFloat *a, CGFloat *b, CGFloat *c, CGFloa
     NSMutableArray<NSColor *> *colors = [NSMutableArray array];
     CGFloat angle = 180.0;
     BOOL first = YES;
-    for (NSString *raw in [inner componentsSeparatedByString:@","]) {
+    // Split on commas at parenthesis depth 0 so rgb()/rgba() color stops
+    // aren't broken into pieces.
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    NSUInteger start = 0, depth = 0;
+    for (NSUInteger i = 0; i < inner.length; i++) {
+        unichar ch = [inner characterAtIndex:i];
+        if (ch == '(') depth++;
+        else if (ch == ')' && depth > 0) depth--;
+        else if (ch == ',' && depth == 0) {
+            [parts addObject:[inner substringWithRange:NSMakeRange(start, i - start)]];
+            start = i + 1;
+        }
+    }
+    [parts addObject:[inner substringFromIndex:start]];
+    for (NSString *raw in parts) {
         NSString *p = AKTrim(raw);
         if (p.length == 0) continue;
         if (first) {
