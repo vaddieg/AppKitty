@@ -4,7 +4,7 @@
 body { font-family: "Helvetica Neue"; margin: 0; color: #1e293b; }
 /* Background lives on .shell only: embedded screen pages are transparent
    so the shell backdrop shows through (and dark.css can swap it). */
-.shell { display: flex; flex-direction: row; min-width: 800px; min-height: 560px; background: #f5f7fb; }
+.shell { display: flex; flex-direction: row; gap: 8px; min-width: 800px; min-height: 560px; background: #f5f7fb; }
 .screen { min-width: 620px; padding: 16px; }
 
 /* Sidebar */

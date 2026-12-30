@@ -1625,44 +1625,52 @@ static const void *kAKLinkKey = &kAKLinkKey;
 // flex-basis, column wrapping, align-content.
 
 - (CGFloat)ak_layoutFlexRow:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
-    // Pass 1: measure every item.
+    NSArray *subs = [host subviews];
+    NSEdgeInsets (^marginsAt)(NSUInteger) = ^(NSUInteger k) {
+        AKStyle *cs = [self ak_styleOf:subs[k]];
+        return cs ? NSEdgeInsetsMake(cs.marginTop, cs.marginLeft, cs.marginBottom, cs.marginRight)
+                  : NSEdgeInsetsZero;
+    };
+    // Pass 1: measure every item (including its margins as part of its outer box).
     NSMutableArray *sizes = [NSMutableArray array];
-    CGFloat itemsW = 0, maxH = 0;
+    CGFloat itemsW = 0, maxOuterH = 0;
     NSUInteger n = 0;
-    for (NSView *child in [host subviews]) {
+    for (NSUInteger k = 0; k < subs.count; k++) {
+        NSView *child = subs[k];
         AKStyle *cs = [self ak_styleOf:child];
         if (!cs) { [sizes addObject:[NSNull null]]; continue; }
         NSSize sz = [self ak_measureRowItem:child cs:cs contentWidth:contentW fixedAncestor:fixed];
+        NSEdgeInsets m = marginsAt(k);
         [sizes addObject:[NSValue valueWithSize:sz]];
-        itemsW += sz.width;
-        maxH = MAX(maxH, sz.height);
+        itemsW += sz.width + m.left + m.right;
+        maxOuterH = MAX(maxOuterH, sz.height + m.top + m.bottom);
         n++;
     }
     if (n == 0) return s.paddingTop + s.paddingBottom;
 
-    CGFloat gap = s.gap > 0 ? s.gap : 8.0;
+    CGFloat gap = s.gap;  // CSS default: 0 (matches flex-column)
     CGFloat avail = MAX(0, contentW - s.paddingLeft - s.paddingRight);
-    CGFloat totalW = itemsW + gap * (n - 1);
 
     // flex-wrap: wrap — pack items into lines that fit the available width;
     // each line is justified and cross-aligned on its own (CSS semantics).
     // Wrapping replaces the shrink heuristic below. (wrap-reverse, column
     // wrapping and align-content are not implemented.)
     if (s.flexWrap) {
-        NSArray *subs = [host subviews];
         NSMutableArray<NSMutableArray<NSNumber *> *> *lines = [NSMutableArray array];
         NSMutableArray<NSNumber *> *cur = [NSMutableArray array];
         CGFloat curW = 0;
         for (NSUInteger k = 0; k < sizes.count; k++) {
             if (sizes[k] == [NSNull null]) continue;
-            CGFloat w = [(NSValue *)sizes[k] sizeValue].width;
-            if (cur.count > 0 && curW + gap + w > avail) {
+            NSSize sz = [(NSValue *)sizes[k] sizeValue];
+            NSEdgeInsets m = marginsAt(k);
+            CGFloat outerW = sz.width + m.left + m.right;
+            if (cur.count > 0 && curW + gap + outerW > avail) {
                 [lines addObject:cur];
                 cur = [NSMutableArray array];
                 curW = 0;
             }
             [cur addObject:@(k)];
-            curW += (cur.count > 1 ? gap : 0) + w;
+            curW += (cur.count > 1 ? gap : 0) + outerW;
         }
         if (cur.count > 0) [lines addObject:cur];
 
@@ -1672,35 +1680,39 @@ static const void *kAKLinkKey = &kAKLinkKey;
             CGFloat itemsSum = 0, lineH = 0;
             for (NSNumber *k in line) {
                 NSSize sz = [(NSValue *)sizes[k.integerValue] sizeValue];
-                itemsSum += sz.width;
-                lineH = MAX(lineH, sz.height);
+                NSEdgeInsets m = marginsAt(k.integerValue);
+                itemsSum += sz.width + m.left + m.right;
+                lineH = MAX(lineH, sz.height + m.top + m.bottom);
             }
             // Per-line justify-content (same rules as the single-line path).
+            CGFloat free = contentW - itemsSum - gap * (line.count - 1);
             CGFloat x = s.paddingLeft, between = gap;
             switch (s.justifyContent) {
                 case AKJustifyFlexStart:  x = s.paddingLeft; break;
-                case AKJustifyCenter:     x = s.paddingLeft + MAX(0, (contentW - itemsSum - gap * (line.count - 1)) * 0.5); break;
-                case AKJustifyFlexEnd:    x = s.paddingLeft + MAX(0, contentW - itemsSum - gap * (line.count - 1)); break;
+                case AKJustifyCenter:     x = s.paddingLeft + MAX(0, free * 0.5); break;
+                case AKJustifyFlexEnd:    x = s.paddingLeft + MAX(0, free); break;
                 case AKJustifySpaceBetween:
                     x = s.paddingLeft;
-                    if (line.count > 1) between = MAX(0, (contentW - itemsSum) / (line.count - 1));
+                    if (line.count > 1) between = gap + MAX(0, free / (line.count - 1));
                     break;
             }
             for (NSNumber *k in line) {
                 NSView *child = subs[k.integerValue];
                 NSSize sz = [(NSValue *)sizes[k.integerValue] sizeValue];
+                NSEdgeInsets m = marginsAt(k.integerValue);
+                CGFloat outerH = sz.height + m.top + m.bottom;
                 CGFloat dy;
                 switch (align) {
                     case AKAlignFlexStart: dy = 0; break;
-                    case AKAlignCenter:    dy = (lineH - sz.height) * 0.5; break;
-                    case AKAlignFlexEnd:   dy = lineH - sz.height; break;
+                    case AKAlignCenter:    dy = (lineH - outerH) * 0.5; break;
+                    case AKAlignFlexEnd:   dy = lineH - outerH; break;
                 }
-                child.frameOrigin = NSMakePoint(x, y + dy);
+                child.frameOrigin = NSMakePoint(x + m.left, y + m.top + dy);
                 objc_setAssociatedObject(child, kAKPendingMaskKey,
                                          @(NSViewMaxXMargin | NSViewMaxYMargin),
                                          OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 [self.pendingMaskViews addObject:child];
-                x += sz.width + between;
+                x += sz.width + m.left + m.right + between;
             }
             y += lineH + gap;   // gap doubles as the line spacing (row-gap)
         }
@@ -1709,10 +1721,7 @@ static const void *kAKLinkKey = &kAKLinkKey;
 
     // Flex-shrink approximation: if the row is wider than the available
     // width, shrink the widest wrappable label so it fits (it wraps).
-    if (totalW > avail) {
-        NSArray *subs = [host subviews];
-        // Shrink the WIDEST wrappable label (flexbox shrinks items, and the
-        // text item is usually the long one — not the first label).
+    if (itemsW + gap * (n - 1) > avail) {
         NSUInteger victim = NSNotFound;
         CGFloat victimW = 0;
         for (NSUInteger k = 0; k < sizes.count; k++) {
@@ -1726,54 +1735,58 @@ static const void *kAKLinkKey = &kAKLinkKey;
         if (victim != NSNotFound) {
             NSView *child = subs[victim];
             AKStyle *cs = [self ak_styleOf:child];
+            NSEdgeInsets m = marginsAt(victim);
             NSSize old = [(NSValue *)sizes[victim] sizeValue];
-            CGFloat newW = MAX(24, old.width - (totalW - avail));
+            CGFloat newW = MAX(24, old.width - (itemsW + gap * (n - 1) - avail));
             NSSize need = [((NSTextField *)child).cell
                            cellSizeForBounds:NSMakeRect(0, 0, newW, CGFLOAT_MAX)];
             CGFloat newH = MAX(need.height, cs.fontSize + cs.paddingTop + cs.paddingBottom + 4);
             ((NSTextField *)child).frameSize = NSMakeSize(newW, newH);
             sizes[victim] = [NSValue valueWithSize:NSMakeSize(newW, newH)];
             itemsW = itemsW - old.width + newW;
-            maxH = MAX(maxH, newH);
-            totalW = itemsW + gap * (n - 1);
+            maxOuterH = MAX(maxOuterH, newH + m.top + m.bottom);
         }
     }
 
     // Main axis: starting x + spacing, per justify-content.
+    CGFloat free = contentW - itemsW - gap * (n - 1);
     CGFloat x0 = s.paddingLeft, between = gap;
     switch (s.justifyContent) {
         case AKJustifyFlexStart:  x0 = s.paddingLeft; break;
-        case AKJustifyCenter:     x0 = s.paddingLeft + MAX(0, (contentW - totalW) * 0.5); break;
-        case AKJustifyFlexEnd:    x0 = s.paddingLeft + MAX(0, contentW - totalW); break;
+        case AKJustifyCenter:     x0 = s.paddingLeft + MAX(0, free * 0.5); break;
+        case AKJustifyFlexEnd:    x0 = s.paddingLeft + MAX(0, free); break;
         case AKJustifySpaceBetween:
             x0 = s.paddingLeft;
-            if (n > 1) between = MAX(0, (contentW - itemsW) / (n - 1));
+            if (n > 1) between = gap + MAX(0, free / (n - 1));
             break;
     }
 
-    // Cross axis: vertical alignment of each item within the tallest row.
+    // Cross axis: vertical alignment of each item's margin box.
     AKAlignItems align = s.hasAlignItems ? s.alignItems : AKAlignFlexStart;
     CGFloat x = x0;
     NSUInteger i = 0;
     for (NSView *child in [host subviews]) {
-        id entry = sizes[i++];
-        if (entry == [NSNull null]) continue;
+        id entry = sizes[i];
+        if (entry == [NSNull null]) { i++; continue; }
         NSSize sz = [(NSValue *)entry sizeValue];
+        NSEdgeInsets m = marginsAt(i);
+        i++;
+        CGFloat outerH = sz.height + m.top + m.bottom;
         CGFloat dy;
         switch (align) {
             case AKAlignFlexStart: dy = 0; break;
-            case AKAlignCenter:    dy = (maxH - sz.height) * 0.5; break;
-            case AKAlignFlexEnd:   dy = maxH - sz.height; break;
+            case AKAlignCenter:    dy = (maxOuterH - outerH) * 0.5; break;
+            case AKAlignFlexEnd:   dy = maxOuterH - outerH; break;
         }
-        child.frameOrigin = NSMakePoint(x, s.paddingTop + dy);
+        child.frameOrigin = NSMakePoint(x + m.left, s.paddingTop + m.top + dy);
         // Fixed size, pinned top-left; recorded and applied in the final pass.
         objc_setAssociatedObject(child, kAKPendingMaskKey,
                                  @(NSViewMaxXMargin | NSViewMaxYMargin),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [self.pendingMaskViews addObject:child];
-        x += sz.width + between;
+        x += sz.width + m.left + m.right + between;
     }
-    return s.paddingTop + maxH + s.paddingBottom;
+    return s.paddingTop + maxOuterH + s.paddingBottom;
 }
 
 - (CGFloat)ak_layoutFlexColumn:(NSView *)host style:(AKStyle *)s contentWidth:(CGFloat)contentW fixedAncestor:(BOOL)fixed {
