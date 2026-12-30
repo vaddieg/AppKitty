@@ -63,7 +63,7 @@
 .page-modern .status { background-color: #ecfdf5; color: #1a7f37; }
 
 /* ===== App shell: login + sidebar screens ===== */
-.page-login { background: linear-gradient(180deg, #f8fafc, #e0e7ff); }
+.page-login { background-color: #f1f5f9; background-image: none; }  /* drop the dark texture */
 .login { background-color: #ffffff; border: 1px solid #e2e8f0; }
 .login-brand { color: #0f172a; }
 .login-sub { color: #64748b; }
