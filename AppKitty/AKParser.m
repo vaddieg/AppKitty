@@ -855,28 +855,44 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
 - (nullable NSString *)ak_resourcePathForSrc:(NSString *)src {
     if (src.length == 0) return nil;
 
-    // Split "icon.png" into ("icon", "png"); bare names get a nil type.
-    NSString *name = src, *type = nil;
-    NSRange dot = [src rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
+    // Split only the last path component so dotted directory names
+    // (e.g. assets.v2/bg.svg) are not mistaken for the extension.
+    NSString *dir = [src stringByDeletingLastPathComponent];
+    NSString *last = src.lastPathComponent;
+    NSString *stem = last;
+    NSString *type = nil;
+    NSRange dot = [last rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
                                         options:NSBackwardsSearch];
-    if (dot.location != NSNotFound) {
-        name = [src substringToIndex:dot.location];
-        type = [src substringFromIndex:dot.location + 1];
+    if (dot.location != NSNotFound && dot.location > 0) {
+        stem = [last substringToIndex:dot.location];
+        type = [last substringFromIndex:dot.location + 1];
     }
 
     // 1) Built-in resources via NSBundle: main bundle first, then the
     //    framework bundle (in case assets ship with the framework).
-    NSArray<NSBundle *> *bundles = @[[NSBundle mainBundle],
-                                     [NSBundle bundleForClass:[AKParser class]]];
-    for (NSBundle *bundle in bundles) {
-        NSString *path = type ? [bundle pathForResource:name ofType:type] : nil;
-        if (!path && !type) {
-            for (NSString *t in @[@"png", @"pdf", @"svg", @"tiff", @"icns", @"css"]) {
-                path = [bundle pathForResource:name ofType:t];
-                if (path) break;
+    if (![src hasPrefix:@"/"]) {
+        NSArray<NSBundle *> *bundles = @[[NSBundle mainBundle],
+                                         [NSBundle bundleForClass:[AKParser class]]];
+        NSArray<NSString *> *exts = @[@"png", @"pdf", @"svg", @"tiff", @"icns", @"css"];
+        for (NSBundle *bundle in bundles) {
+            NSString *path = nil;
+            if (dir.length > 0) {
+                if (type) path = [bundle pathForResource:stem ofType:type inDirectory:dir];
+                else for (NSString *t in exts) {
+                    path = [bundle pathForResource:stem ofType:t inDirectory:dir];
+                    if (path) break;
+                }
+            } else {
+                path = type ? [bundle pathForResource:stem ofType:type] : nil;
+                if (!path && !type) {
+                    for (NSString *t in exts) {
+                        path = [bundle pathForResource:stem ofType:t];
+                        if (path) break;
+                    }
+                }
             }
+            if (path) return path;
         }
-        if (path) return path;
     }
 
     // 2) Absolute path (explicit file reference outside the bundle).
