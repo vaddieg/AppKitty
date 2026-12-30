@@ -181,7 +181,9 @@
     objectValueForTableColumn:(NSTableColumn *)tableColumn
                         row:(NSInteger)row {
     if (tableView != self.liveTable) return @"";
-    NSArray<NSString *> *r = [self ak_liveBuilds][row];
+    NSArray<NSArray<NSString *> *> *builds = [self ak_liveBuilds];
+    if (row < 0 || row >= (NSInteger)builds.count) return @"";
+    NSArray<NSString *> *r = builds[row];
     NSInteger idx = 0;
     NSArray<NSTableColumn *> *cols = tableView.tableColumns;
     for (NSInteger i = 0; i < (NSInteger)cols.count; i++) {
@@ -197,7 +199,10 @@
         self.statusLabel.stringValue = @"Build selection cleared.";
         return;
     }
-    NSArray<NSString *> *r = [self ak_liveBuilds][row];
+    NSArray<NSArray<NSString *> *> *builds = [self ak_liveBuilds];
+    if (row >= (NSInteger)builds.count) return;
+    NSArray<NSString *> *r = builds[row];
+    if (r.count < 3) return;
     self.statusLabel.stringValue = [NSString stringWithFormat:@"Selected %@ — %@ (%@)", r[0], r[1], r[2]];
     NSLog(@"AppKitty Test: tableViewSelectionDidChange: row %ld %@", (long)row, r);
 }
