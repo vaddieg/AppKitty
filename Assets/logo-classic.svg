@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppKitty logo — flat pastel: pencil + paintbrush + ruler form an "A",
+     with a Hello-Kitty-inspired cat face tucked into the upper triangle. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="AppKitty">
+  <title>AppKitty</title>
+  <g stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left stroke of the A: pencil (tip points down-left) -->
+    <g transform="translate(62 20) rotate(20.5)">
+      <rect x="-6" y="0" width="12" height="7" rx="2" fill="#fda4af"/>
+      <rect x="-6" y="7" width="12" height="4" fill="#cbd5e1"/>
+      <rect x="-6" y="11" width="12" height="61" fill="#fbbf24"/>
+      <line x1="-2" y1="13" x2="-2" y2="70" stroke="#f59e0b" stroke-width="1.3"/>
+      <path d="M-6 72 H6 L0 92 Z" fill="#fed7aa"/>
+      <path d="M-2 86 H2 L0 92 Z" fill="#334155" stroke="none"/>
+    </g>
+
+    <!-- Right stroke of the A: paintbrush (bristles point down-right) -->
+    <g transform="translate(66 20) rotate(-20.5)">
+      <rect x="-5" y="2" width="10" height="58" rx="4" fill="#6366f1"/>
+      <rect x="-6" y="60" width="12" height="12" fill="#cbd5e1"/>
+      <path d="M-6 72 H6 C6 84 3 92 0 94 C-3 92 -6 84 -6 72 Z" fill="#f472b6"/>
+    </g>
+
+    <!-- Crossbar of the A: ruler -->
+    <g transform="translate(36 76)">
+      <rect x="0" y="0" width="56" height="12" rx="2.5" fill="#ffffff"/>
+      <g stroke="#94a3b8" stroke-width="1.2">
+        <line x1="7" y1="1" x2="7" y2="5"/>
+        <line x1="14" y1="1" x2="14" y2="4"/>
+        <line x1="21" y1="1" x2="21" y2="5"/>
+        <line x1="28" y1="1" x2="28" y2="4"/>
+        <line x1="35" y1="1" x2="35" y2="5"/>
+        <line x1="42" y1="1" x2="42" y2="4"/>
+        <line x1="49" y1="1" x2="49" y2="5"/>
+      </g>
+    </g>
+
+    <!-- Cat face inside the A (Sanrio-inspired, original proportions) -->
+    <g>
+      <path d="M48 34 L46 22 L58 29 Z" fill="#ffffff"/>
+      <path d="M80 34 L82 22 L70 29 Z" fill="#ffffff"/>
+      <ellipse cx="64" cy="46" rx="17" ry="14" fill="#ffffff"/>
+      <!-- Eyes and nose -->
+      <circle cx="57" cy="45" r="2" fill="#1e293b" stroke="none"/>
+      <circle cx="71" cy="45" r="2" fill="#1e293b" stroke="none"/>
+      <ellipse cx="64" cy="50" rx="2.6" ry="1.9" fill="#fbbf24" stroke="none"/>
+      <!-- Whiskers -->
+      <g stroke="#1e293b" stroke-width="1.2">
+        <line x1="40" y1="46" x2="47" y2="47"/>
+        <line x1="39" y1="51" x2="47" y2="50"/>
+        <line x1="81" y1="47" x2="88" y2="46"/>
+        <line x1="81" y1="50" x2="89" y2="51"/>
+      </g>
+      <!-- Small bow attached to the left ear tip -->
+      <g transform="translate(47 24) rotate(-20)">
+        <path d="M0 0 L-5 -3 L-5 3 Z" fill="#ef4444" stroke-width="1.2"/>
+        <path d="M0 0 L5 -3 L5 3 Z" fill="#ef4444" stroke-width="1.2"/>
+        <circle cx="0" cy="0" r="1.6" fill="#fecaca" stroke-width="1"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -156,6 +156,18 @@ diffing layout (nav distribution, row alignment, text wrapping, centering).
     `body { min-width; min-height }` re-sizes the window
     (`-[TestViewController ak_showPage:]` is the whole mechanism).
 
+## Project logo
+
+Three lightweight SVG variants in `Assets/` (all XML-well-formed, no external
+fonts or filters):
+
+- `logo-classic.svg` — flat pastel: pencil (left) + paintbrush (right) +
+  ruler (crossbar) form an “A” around a Sanrio-inspired cat face.
+- `logo-badge.svg` — dark rounded badge with the same motif, whiskers and
+  bow outside/inside the badge.
+- `logo-monoline.svg` — single-color `currentColor` line art for favicons and
+  light/dark headers (cat head above the tool “A”).
+
 ## Build & run
 
 ```sh

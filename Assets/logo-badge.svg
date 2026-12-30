@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppKitty logo — dark badge: the tools form a bold "A" crowned by a
+     playful cat head, with whiskers peeking outside the badge. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="AppKitty">
+  <title>AppKitty</title>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="#1e1b4b"/>
+  <g stroke="#f8fafc" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Left leg: pencil -->
+    <g transform="translate(62 36) rotate(22)">
+      <rect x="-6" y="0" width="12" height="6" rx="2" fill="#fb7185" stroke="none"/>
+      <rect x="-6" y="6" width="12" height="58" fill="#fbbf24" stroke="none"/>
+      <path d="M-6 64 H6 L0 82 Z" fill="#fed7aa" stroke="none"/>
+      <path d="M-2 76 H2 L0 82 Z" fill="#1e1b4b" stroke="none"/>
+      <line x1="-2" y1="9" x2="-2" y2="62" stroke="#f59e0b" stroke-width="1.4"/>
+    </g>
+    <!-- Right leg: paintbrush -->
+    <g transform="translate(66 36) rotate(-22)">
+      <rect x="-5" y="2" width="10" height="54" rx="4" fill="#818cf8" stroke="none"/>
+      <rect x="-6" y="56" width="12" height="11" fill="#cbd5e1" stroke="none"/>
+      <path d="M-6 67 H6 C6 78 3 84 0 86 C-3 84 -6 78 -6 67 Z" fill="#f472b6" stroke="none"/>
+    </g>
+    <!-- Crossbar: ruler -->
+    <g transform="translate(39 72)">
+      <rect x="0" y="0" width="50" height="11" rx="2" fill="#f8fafc" stroke="none"/>
+      <g stroke="#64748b" stroke-width="1.2">
+        <line x1="6" y1="1" x2="6" y2="5"/>
+        <line x1="13" y1="1" x2="13" y2="4"/>
+        <line x1="20" y1="1" x2="20" y2="5"/>
+        <line x1="27" y1="1" x2="27" y2="4"/>
+        <line x1="34" y1="1" x2="34" y2="5"/>
+        <line x1="41" y1="1" x2="41" y2="4"/>
+        <line x1="45" y1="1" x2="45" y2="5"/>
+      </g>
+    </g>
+    <!-- Cat head crowning the A -->
+    <g>
+      <path d="M51 37 L48 20 L60 28 Z" fill="#ffffff" stroke="#f8fafc" stroke-width="1.5"/>
+      <path d="M77 37 L80 20 L68 28 Z" fill="#ffffff" stroke="#f8fafc" stroke-width="1.5"/>
+      <ellipse cx="64" cy="40" rx="16" ry="14" fill="#ffffff" stroke="#f8fafc" stroke-width="1.5"/>
+      <circle cx="58" cy="39" r="1.9" fill="#1e1b4b" stroke="none"/>
+      <circle cx="70" cy="39" r="1.9" fill="#1e1b4b" stroke="none"/>
+      <ellipse cx="64" cy="43.5" rx="2.4" ry="1.7" fill="#fbbf24" stroke="none"/>
+      <!-- Bow on the right ear -->
+      <g transform="translate(79 24) rotate(18)">
+        <path d="M0 0 L-6 -3.5 L-6 3.5 Z" fill="#fb7185" stroke="#f8fafc" stroke-width="1"/>
+        <path d="M0 0 L6 -3.5 L6 3.5 Z" fill="#fb7185" stroke="#f8fafc" stroke-width="1"/>
+        <circle r="1.8" fill="#ffe4e6" stroke="none"/>
+      </g>
+    </g>
+    <!-- Whiskers peeking out of the badge -->
+    <g stroke="#fbbf24" stroke-width="1.8">
+      <line x1="8" y1="42" x2="17" y2="43"/>
+      <line x1="8" y1="48" x2="17" y2="47"/>
+      <line x1="111" y1="43" x2="120" y2="42"/>
+      <line x1="111" y1="47" x2="120" y2="48"/>
+    </g>
+  </g>
+</svg>
