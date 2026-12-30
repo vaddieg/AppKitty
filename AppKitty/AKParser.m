@@ -228,7 +228,7 @@ const void *const AKRelayoutBlockKey = &AKRelayoutBlockKey;
 /// direction matches HTML: a container with a block child flows vertically;
 /// a container of only inline content (label/input/button/img) flows
 /// left-to-right in a single line.
-static void *const kAKBlockViewKey = &kAKBlockViewKey;
+static const void *const kAKBlockViewKey = &kAKBlockViewKey;
 
 // NSTableView.dataSource/delegate are not retaining: the static-mode
 // AKTableDataSource is kept alive by associating it with its scroll view.
@@ -965,18 +965,18 @@ static NSSize AKControlFit(NSView *child) {
         // `masksToBounds` clips to the rounded rect.
         box.borderType = NSNoBorder;
         box.borderWidth = 0;
-        box.borderColor = nil;
-        box.fillColor = s.backgroundColor;
+        box.borderColor = [NSColor clearColor];
+        box.fillColor = s.backgroundColor ?: [NSColor clearColor];
 
         box.wantsLayer = YES;
         if (box.layer) {
             if (s.borderWidth > 0) {
-                struct CGColor *cg = s.borderColor ? [s.borderColor CGColor] : NULL;
+                CGColorRef cg = s.borderColor ? [s.borderColor CGColor] : nil;
                 box.layer.borderWidth = s.borderWidth;
                 box.layer.borderColor = cg;
             } else {
                 box.layer.borderWidth = 0;
-                box.layer.borderColor = NULL;
+                box.layer.borderColor = nil;
             }
         }
     }
@@ -1143,7 +1143,7 @@ static const void *kAKLinkKey = &kAKLinkKey;
     NSView *target = [self ak_gradientTarget:v];
     // The NSBox cell paints an opaque fill behind the content view; clear it
     // so the gradient (drawn on the content view) is what shows.
-    if ([v isKindOfClass:NSBox.class]) ((NSBox *)v).fillColor = nil;
+    if ([v isKindOfClass:NSBox.class]) ((NSBox *)v).fillColor = [NSColor clearColor];
     target.wantsLayer = YES;
     if (target.layer == nil) return;
     for (CALayer *sub in [target.layer.sublayers copy]) {
@@ -1286,7 +1286,7 @@ static const void *kAKLinkKey = &kAKLinkKey;
 }
 
 - (void)ak_finishTable:(AKCtx *)ctx {
-    NSScrollView *sv = ctx.host;
+    NSScrollView *sv = (NSScrollView *)ctx.host;
     NSTableView *tv = ctx.tableView;
 
     NSArray<NSString *> *header = (ctx.header.count > 0) ? ctx.header : nil;
