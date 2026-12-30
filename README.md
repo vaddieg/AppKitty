@@ -47,17 +47,27 @@ AppKit views at runtime, so your pages also open standalone in a browser.
 `passwordField` is an `NSSecureTextField`, the button is an `NSButton`, and
 `signIn:` is an ordinary `IBAction` on your controller.
 
+## Run your app
+
+Build and launch it — you get a real macOS window with real AppKit controls,
+not a browser view:
+
+![AppKitty Pilot running as a native macOS app](Assets/app-run.png)
+
+```sh
+xcodebuild -project AppKitty.xcodeproj -target AppKittyTest -configuration Debug build
+open build/Debug/AppKittyTest.app
+```
+
+Type into the fields, press **Sign in**, and the UI responds through the same
+`data-outlet` / `data-action` bindings you would use in a XIB.
+
 ## Try the demos
 
 - **AppKitty Pilot** (`AppKittyTest`) — login screen, dashboard shell with
   injected screens, Light/Dark themes, modern dashboard and classic pilot pages.
 - **SwiftDemo** — a Swift-only MVC app with global CSS, tables, search filtering
   and theme switching.
-
-```sh
-xcodebuild -project AppKitty.xcodeproj -target AppKittyTest -configuration Debug build
-open build/Debug/AppKittyTest.app
-```
 
 ## Documentation
 
