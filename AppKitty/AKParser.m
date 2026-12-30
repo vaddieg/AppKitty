@@ -200,6 +200,12 @@ static const void *kAKButtonKindKey = &kAKButtonKindKey;
 static NSString *const kAKButtonKindPush = @"push";
 static NSString *const kAKButtonKindCheckbox = @"checkbox";
 static NSString *const kAKButtonKindRadio = @"radio";
+static NSString *const kAKButtonKindLink = @"link";
+
+// Marks views whose style set a property that must be cleared when a later
+// restyle drops it (layer-painted button, scroll-view background).
+static const void *kAKStyledButtonKey = &kAKStyledButtonKey;
+static const void *kAKStyledScrollBgKey = &kAKStyledScrollBgKey;
 
 // Per-view element metadata (see -ak_restyleRoot:): everything needed to
 // re-resolve the element's style from the current stylesheet — the ancestor
@@ -689,6 +695,7 @@ static const void *kAKTableSourceKey = &kAKTableSourceKey;
     if ([tag isEqualToString:@"a"]) {
         NSButton *b = [NSButton buttonWithTitle:@"" target:nil action:NULL];
         b.bordered = NO;
+        objc_setAssociatedObject(b, kAKButtonKindKey, kAKButtonKindLink, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         // Default link appearance — CSS `color` / `text-decoration` still win.
         if (!s.textColor) s.textColor = [NSColor colorWithRed:0.04 green:0.52 blue:1.0 alpha:1.0];
         s.textDecorationUnderline = YES;
@@ -1012,15 +1019,32 @@ static NSSize AKControlFit(NSView *child) {
             b.cell.bezeled = NO;
             b.wantsLayer = YES;
             if (b.layer) {
-                b.layer.backgroundColor = [s.backgroundColor CGColor];
+                b.layer.backgroundColor = s.backgroundColor.CGColor;
                 b.layer.cornerRadius = s.borderRadius;
                 if (s.borderWidth > 0) {
                     b.layer.borderWidth = s.borderWidth;
                     b.layer.borderColor = s.borderColor ? [s.borderColor CGColor] : NULL;
                 }
+                objc_setAssociatedObject(b, kAKStyledButtonKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
             [self ak_applyButtonTitleColor:b fallback:[NSColor labelColor]];
         } else {
+            if (objc_getAssociatedObject(b, kAKStyledButtonKey)) {
+                // A restyle dropped the button's background: restore native
+                // chrome (except links, which are intentionally borderless).
+                NSString *kind = (NSString *)objc_getAssociatedObject(b, kAKButtonKindKey);
+                if (![kind isEqualToString:kAKButtonKindLink]) {
+                    b.bordered = YES;
+                    b.cell.bezeled = YES;
+                }
+                if (b.layer) {
+                    b.layer.backgroundColor = nil;
+                    b.layer.cornerRadius = 0;
+                    b.layer.borderWidth = 0;
+                    b.layer.borderColor = nil;
+                }
+                objc_setAssociatedObject(b, kAKStyledButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
             b.contentTintColor = s.textColor;
             if (s.backgroundColor) b.bezelColor = s.backgroundColor;  // legacy bezel path
             [self ak_applyButtonTitleColor:b fallback:nil];
@@ -1032,6 +1056,11 @@ static NSSize AKControlFit(NSView *child) {
         if (s.backgroundColor) {
             sv.drawsBackground = YES;
             sv.backgroundColor = s.backgroundColor;
+            objc_setAssociatedObject(sv, kAKStyledScrollBgKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        } else if (objc_getAssociatedObject(sv, kAKStyledScrollBgKey)) {
+            sv.drawsBackground = NO;
+            sv.backgroundColor = [NSColor clearColor];
+            objc_setAssociatedObject(sv, kAKStyledScrollBgKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         if ([sv.documentView isKindOfClass:NSTableView.class]) {
             ((NSTableView *)sv.documentView).backgroundColor = s.backgroundColor ?: [NSColor controlBackgroundColor];
@@ -1043,6 +1072,7 @@ static NSSize AKControlFit(NSView *child) {
     else [self ak_removeBackgroundImageInView:[self ak_gradientTarget:v]];  // a restyle may drop the image
     if (s.hasGradient) [self ak_applyGradient:s toView:v];
     if (s.borderRadius > 0) [self ak_applyCornerRadius:s toView:v];
+    else [self ak_clearCornerRadius:v];
     if (s.cursorPointer) [self ak_applyPointerCursor:v];
 }
 
@@ -1143,6 +1173,22 @@ static const void *kAKLinkKey = &kAKLinkKey;
     if (target.layer) {
         target.layer.cornerRadius = s.borderRadius;
         target.layer.masksToBounds = YES;
+    }
+}
+
+- (void)ak_clearCornerRadius:(NSView *)v {
+    // A restyle that drops border-radius must clear the layer's stale corners.
+    if ([v isKindOfClass:NSBox.class]) {
+        NSBox *box = (NSBox *)v;
+        if (box.layer) {
+            box.layer.cornerRadius = 0;
+            box.layer.masksToBounds = NO;
+        }
+    }
+    NSView *target = [self ak_gradientTarget:v];
+    if (target.layer) {
+        target.layer.cornerRadius = 0;
+        target.layer.masksToBounds = NO;
     }
 }
 
